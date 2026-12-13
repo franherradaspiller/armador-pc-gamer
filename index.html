@@ -314,6 +314,7 @@ const CAT = {
     { id: "asrock-sl1000", nombre: "ASRock Steel Legend 1000 W 80+ Gold modular", watts: 1000, precios: { cg: 214399 } },
     { id: "f1000", nombre: "1000 W 80+ Gold genérica", watts: 1000 },
     { id: "cm-gx3-1050", nombre: "Cooler Master GX3 1050 W 80+ Gold modular", watts: 1050, precios: { cg: 236200 } },
+    { id: "cm-gx3-1250", nombre: "Cooler Master GX3 1250 W 80+ Gold modular", watts: 1250, precios: { cg: 266990 } },
     { id: "tt-gf-1200", nombre: "Thermaltake Toughpower GF A3 1200 W 80+ Gold", watts: 1200, precios: { cg: 245300 } },
   ],
   cooler: [
@@ -338,6 +339,8 @@ const CAT = {
     { id: "legend900-1tb", nombre: "ADATA Legend 900 Pro 1 TB (M.2 NVMe)", precios: { cg: 364800 } },
     { id: "mp44-1tb", nombre: "Team MP44 1 TB (M.2 NVMe)", precios: { cg: 366550 } },
     { id: "990evo-1tb", nombre: "Samsung 990 EVO Plus 1 TB (M.2 NVMe)", precios: { cg: 445550 } },
+    { id: "wd-sn770-500", nombre: "WD Black SN770 500 GB (M.2 NVMe)" },
+    { id: "wd-sn770-1tb", nombre: "WD Black SN770 1 TB (M.2 NVMe)" },
     { id: "nv3-2tb", nombre: "Kingston NV3 2 TB (M.2 NVMe)", precios: { cg: 547650 } },
     { id: "mars970-2tb", nombre: "ADATA XPG Mars 970 Plus 2 TB (M.2 NVMe Gen5)", precios: { cg: 699350 } },
   ],
@@ -368,7 +371,8 @@ const SLOTS = [["cpu", "Procesador"], ["cooler", "Cooler"], ["mobo", "Motherboar
 const PIEZAS_MI_PC = { cpu: "7800x3d", cooler: "frozn-a620w", mobo: "x870sl", ram: "klevv-32w", gpu: "rx9070xt", ssd: "nv3-500", fuente: "rm1000e", gabinete: "frame4000d", tienda: "Compra Gamer (armada por ellos)" };
 
 const PC_5700G = { nombre: "PC Ryzen 5700G", mia: true, tienda: "", precio: 0, cpu: "5700g", gpu: "rx9070xt-sl", ram: "fury-d4-32", gabinete: "shadow800fx",
-  mobo: "b550", cooler: "generico", ssd: "nvme-1tb", fuente: "f750", nota: "Sin confirmar: mother, cooler, fuente y SSD (están cargados genéricos). Tiene además 3 ventiladores ID-Cooling TF-12015-K." };
+  mobo: "b550", cooler: "generico", ssd: "wd-sn770-1tb", fuente: "cm-gx3-1250",
+  nota: "Además: otro WD Black SN770 de 500 GB, un disco rígido de 3 TB y 3 ventiladores ID-Cooling TF-12015-K. Sin confirmar: mother y cooler (están cargados genéricos)." };
 // Precios por transferencia en Compra Gamer al 13/12/2026. Mother, RAM, fuente y gabinete de estos ejemplos son supuestos.
 const EJEMPLOS = [
   { nombre: "Un poco más barata", gpu: "rx9070", cpu: "7800x3d", precio: 4440922, fuente: "f650" },
@@ -492,6 +496,8 @@ if (!estado.conMias) { estado.armados.forEach(a => { if (a.nombre === "Mi PC") a
 // Guardados con las piezas supuestas: pasar "Mi PC" a la lista real de Compra Gamer una sola vez.
 if (!estado.conPiezasReales) { estado.armados.forEach(a => { if (a.mia && a.nombre === "Mi PC") Object.assign(a, PIEZAS_MI_PC); }); estado.conPiezasReales = true; }
 if (!estado.con5700g) { if (!estado.armados.some(a => a.nombre === PC_5700G.nombre)) estado.armados.push(structuredClone(PC_5700G)); estado.con5700g = true; }
+// Datos que llegaron después: fuente y discos de la PC del 5700G.
+if (!estado.con5700gDiscos) { estado.armados.forEach(a => { if (a.nombre === PC_5700G.nombre) Object.assign(a, { ssd: PC_5700G.ssd, fuente: PC_5700G.fuente, nota: PC_5700G.nota }); }); estado.con5700gDiscos = true; }
 const abiertas = new Set(estado.armados.flatMap((a, i) => a.mia ? [i] : []).slice(0, 1)); // la primera arranca abierta
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch {} };
 const actual = () => estado.armados[estado.sel];
