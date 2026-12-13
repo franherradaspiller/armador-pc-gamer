@@ -23,7 +23,8 @@
   @media (min-width: 900px) {
     .layout { grid-template-columns: 300px minmax(0, 1fr); }
     /* fija al hacer scroll, así cambiás piezas mirando el gráfico o las tablas */
-    aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding-bottom: 1rem; }
+    aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding-bottom: 1rem; scrollbar-width: none; }
+    aside::-webkit-scrollbar { display: none; }
   }
   main { max-width: 1280px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
   h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); margin: 0 0 .25rem; }
@@ -98,6 +99,10 @@
   summary b { font-size: 1.05rem; }
   .ficha { padding: 0 .9rem .9rem; }
   .perfiles { display: grid; gap: .4rem; }
+  [data-comparar] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: .4rem .9rem; max-width: 45%; }
+  .comparar td { white-space: normal; text-align: left; vertical-align: top; }
+  .comparar td:first-child { color: var(--muted); white-space: nowrap; }
+  .comparar .gana { color: var(--good); font-weight: 700; }
   .perfiles button { display: grid; gap: .1rem; width: 100%; text-align: left; border-radius: 12px; padding: .5rem .8rem; }
   .perfiles small { opacity: .75; font-size: .8rem; }
   .ficha table td:first-child { color: var(--muted); }
@@ -148,6 +153,14 @@
     </div>
     <p class="muted">Tocá una pieza para ver qué es. Arrastrá para girar, usá la rueda o pellizcá para acercar. Abrí una de tus PCs abajo para verla en 3D. Modelo simplificado, no a escala exacta.</p>
     <div id="mias"></div>
+  </section>
+  <section id="seccion-comparar">
+    <h2>Comparar dos PCs</h2>
+    <div class="controls" style="align-items:center;margin-bottom:.6rem">
+      <select data-comparar="0" aria-label="Primera PC"></select><span class="muted">contra</span><select data-comparar="1" aria-label="Segunda PC"></select>
+    </div>
+    <div class="table-wrap"><table id="tabla-comparar" class="comparar"></table></div>
+    <p class="muted">En verde, la que gana en cada fila. FPS estimados; el cuello de botella según la resolución y el modo elegidos arriba.</p>
   </section>
   <section>
     <h2>Tus armados</h2>
@@ -622,7 +635,49 @@ function renderPerfiles() {
   }).join("") + `<button data-accion="nueva-mia">+ Nueva PC</button>`;
 }
 
+// Comparador: dos PCs de Mis PCs lado a lado; marca en verde la mejor en cada fila numérica.
+function renderComparar() {
+  const mias = estado.armados.flatMap((a, i) => a.mia ? [i] : []);
+  const sec = document.getElementById("seccion-comparar");
+  sec.hidden = mias.length < 2;
+  if (sec.hidden) return;
+  let [x, y] = estado.comparar || [];
+  if (!mias.includes(x)) x = mias[0];
+  if (!mias.includes(y) || y === x) y = mias.find(i => i !== x);
+  estado.comparar = [x, y];
+  document.querySelectorAll("[data-comparar]").forEach((sel, k) => {
+    sel.innerHTML = mias.map(i => `<option value="${i}"${i === estado.comparar[k] ? " selected" : ""}>${esc(estado.armados[i].nombre || "Sin nombre")}</option>`).join("");
+  });
+  const [modo, res] = modoRes();
+  const lado = i => { const a = estado.armados[i], p = piezas(a), sp = sumaPiezas(p);
+    return { a, p, precio: a.precio || (sp.faltan.length ? 0 : sp.total), r: m => rendimiento(p, ...m) }; };
+  const A = lado(x), B = lado(y);
+  const fila = (k, va, vb) => `<tr><td>${k}</td><td>${va}</td><td>${vb}</td></tr>`;
+  // mayor = true si gana el número más alto
+  const num2 = (k, fa, fb, fmt, mayor = true) => {
+    if (!fa || !fb) return fila(k, fa ? fmt(fa) : "—", fb ? fmt(fb) : "—");
+    const ga = mayor ? fa > fb : fa < fb, gb = mayor ? fb > fa : fb < fa;
+    const dif = fb / fa - 1;
+    return fila(k, `<span class="${ga ? "gana" : ""}">${fmt(fa)}</span>`,
+      `<span class="${gb ? "gana" : ""}">${fmt(fb)}</span>${Math.abs(dif) >= 0.005 ? ` <small class="muted">(${pct(dif * 100)})</small>` : ""}`);
+  };
+  const nombre = c => esc(sinParen(c.nombre));
+  const err = s => compatibilidad(s.p).filter(c => c.nivel === "error").length;
+  const modos = [["fps", "1440", "1440p sin RT"], ["fps", "4k", "4K sin RT"], ["rt", "1440", "1440p con RT"], ["rt", "4k", "4K con RT"]];
+  document.getElementById("tabla-comparar").innerHTML =
+    `<thead><tr><th></th><th class="l">${esc(A.a.nombre)}</th><th class="l">${esc(B.a.nombre)}</th></tr></thead><tbody>` +
+    num2("Precio", A.precio, B.precio, v => pesos.format(v), false) +
+    modos.map(([m, rs, et]) => num2("FPS " + et, A.r([m, rs]).fps, B.r([m, rs]).fps, v => num.format(v))).join("") +
+    num2("Pesos por FPS (1440p)", A.precio && A.precio / A.r(["fps", "1440"]).fps, B.precio && B.precio / B.r(["fps", "1440"]).fps, v => pesos.format(Math.round(v)), false) +
+    fila("Cuello de botella", ...[A, B].map(s => s.r([modo, res]).cuello === "cpu" ? "Procesador" : "Placa de video")) +
+    num2("Consumo estimado", consumoTotal(A.p), consumoTotal(B.p), v => `~${v} W`, false) +
+    fila("Compatibilidad", ...[A, B].map(s => err(s) ? `<span class="bad">✗ ${err(s)} problema${err(s) > 1 ? "s" : ""}</span>` : '<span class="good">✓ Compatible</span>')) +
+    SLOTS.map(([sl, et]) => fila(et, nombre(A.p[sl]), A.p[sl].id === B.p[sl].id ? '<span class="muted">Igual</span>' : nombre(B.p[sl]))).join("") +
+    "</tbody>";
+}
+
 function renderResultados() {
+  renderComparar();
   renderTabs();
   renderPerfiles();
   const sp = sumaPiezas(piezas(actual()));
@@ -726,6 +781,12 @@ document.getElementById("mias").addEventListener("click", e => {
   estado.sel = +d.dataset.i;
   abiertas.add(estado.sel);
   guardar(); renderForm(); renderResultados();
+});
+document.getElementById("seccion-comparar").addEventListener("change", e => {
+  const k = e.target.dataset.comparar; if (k == null) return;
+  estado.comparar[+k] = +e.target.value;
+  if (estado.comparar[0] === estado.comparar[1]) estado.comparar[1 - k] = undefined; // no comparar una consigo misma
+  guardar(); renderComparar();
 });
 document.querySelectorAll("input[type=radio]").forEach(el => el.addEventListener("change", renderResultados));
 let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => dibujar(...modoRes()), 150); });
