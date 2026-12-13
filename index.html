@@ -559,9 +559,15 @@ if (!estado.conIntel) {
 // Las 4 PCs de referencia quedan fijas: no se editan ni se borran (se pueden duplicar).
 const FIJAS = ["Mi PC", "PC Ryzen 5700G", ...PCS_NVIDIA.map(p => p.nombre)];
 estado.armados.forEach(a => { a.fija = !!a.mia && FIJAS.includes(a.nombre) && !a.copia; });
+// Las de referencia se pueden eliminar, pero se recuperan desde los ejemplos originales.
+const faltanReferencia = () => EJEMPLOS.filter(e => FIJAS.includes(e.nombre) && !estado.armados.some(a => a.fija && a.nombre === e.nombre));
+function restaurarReferencias() {
+  for (const e of faltanReferencia()) estado.armados.push({ ...structuredClone(e), fija: true });
+}
 function borrarPC(i) {
   const a = estado.armados[i];
-  if (!a || a.fija || estado.armados.length < 2 || !confirm(`¿Eliminar "${a.nombre}"? No se puede deshacer.`)) return false;
+  const aviso = a?.fija ? `¿Eliminar "${a.nombre}"? Es una PC de referencia: la podés volver a traer con "Restaurar PCs de referencia".` : `¿Eliminar "${a?.nombre}"? No se puede deshacer.`;
+  if (!a || estado.armados.length < 2 || !confirm(aviso)) return false;
   estado.armados.splice(i, 1);
   if (estado.sel === i) estado.sel = Math.max(0, estado.armados.findIndex(x => x.mia));
   else if (estado.sel > i) estado.sel--;
@@ -599,9 +605,9 @@ function renderForm() {
       ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver en la tienda ↗</a>` : ""}
       <button data-accion="mia"${bloq}>${b.mia ? "Sacar de Mis PCs" : "Guardar en Mis PCs"}</button>
       <button data-accion="duplicar">Duplicar</button>
-      <button data-accion="borrar"${estado.armados.length < 2 || b.fija ? " disabled" : ""}>Eliminar</button>
+      <button data-accion="borrar"${estado.armados.length < 2 ? " disabled" : ""}>Eliminar</button>
     </div>`;
-  document.getElementById("componentes").innerHTML = (b.fija ? `<p class="muted" style="margin:0">PC de referencia: queda fija, no se edita ni se elimina. <button data-accion="duplicar">Duplicar para editarla</button></p>` : "") +
+  document.getElementById("componentes").innerHTML = (b.fija ? `<p class="muted" style="margin:0">PC de referencia: queda fija y no se edita. <button data-accion="duplicar">Duplicar para editarla</button></p>` : "") +
     `<label>Nombre de la PC<input data-campo="nombre" value="${esc(b.nombre)}"${bloq}></label>` +
     SLOTS.map(([s, etiqueta]) => `<label>${etiqueta}<select data-campo="${s}"${bloq}>${CAT[s].map(c =>
       `<option value="${c.id}"${c.id === pieza(s, b[s]).id ? " selected" : ""}>${esc(c.nombre)}${" · " + pesos.format(mejorPrecio(c)[1]) + (mejorPrecio(c)[0] === "est" ? " (estimado)" : "")}</option>`).join("")}</select></label>`).join("");
@@ -689,8 +695,9 @@ function renderPerfiles() {
   document.getElementById("perfiles").innerHTML = mias.map(([a, i]) => {
     const p = piezas(a), precio = precioPC(a);
     return `<div class="perfil"><button data-perfil="${i}" aria-pressed="${i === estado.sel}"><b>${esc(a.nombre || "Sin nombre")}${a.fija ? ' <small>· referencia</small>' : ""}</b>
-      <small>${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)} · ${fmtPrecio(precio)}</small></button>${a.fija ? "" : `<button class="quitar" data-borrar="${i}" aria-label="Eliminar ${esc(a.nombre)}" title="Eliminar">✕</button>`}</div>`;
-  }).join("") + `<button data-accion="nueva-mia">+ Nueva PC</button>`;
+      <small>${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)} · ${fmtPrecio(precio)}</small></button><button class="quitar" data-borrar="${i}" aria-label="Eliminar ${esc(a.nombre)}" title="Eliminar">✕</button></div>`;
+  }).join("") + `<button data-accion="nueva-mia">+ Nueva PC</button>` +
+    (faltanReferencia().length ? `<button data-accion="restaurar">Restaurar PCs de referencia (${faltanReferencia().length})</button>` : "");
 }
 
 // Comparador: dos PCs de Mis PCs lado a lado; marca en verde la mejor en cada fila numérica.
@@ -821,6 +828,7 @@ document.addEventListener("click", e => {
     estado.sel = estado.armados.length - 1; abiertas.add(estado.sel);
     setTimeout(() => { const n = document.querySelector('#componentes [data-campo="nombre"]'); n.focus(); n.select(); });
   }
+  else if (t.dataset.accion === "restaurar") restaurarReferencias();
   else if (t.dataset.accion === "usar-suma") { if (actual().fija) return; const sp = sumaPiezas(piezas(actual())); actual().precio = sp.total; actual().precioEstimado = sp.estimadas.length > 0; }
   else if (t.dataset.editar) { estado.sel = +t.dataset.editar; setTimeout(() => document.getElementById("tabs").scrollIntoView({ behavior: "smooth" })); }
   else if (t.dataset.accion === "mia") { if (actual().fija) return; actual().mia = !actual().mia; if (actual().mia) abiertas.add(estado.sel); }
