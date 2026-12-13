@@ -369,13 +369,13 @@ const CAT = {
   // gpuMax: largo máximo de placa según el fabricante (aproximado en los que no lo publican claro).
   gabinete: [
     { id: "frame4000d", nombre: "Corsair FRAME 4000D RS ARGB White (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#f2f2f2", estilo: "frame", medidas: [23.9, 48.7, 48.6], precios: { cg: 171550 } }, // medidas en cm: ancho, alto, prof.
-    { id: "frame5000d-w", nombre: "Corsair FRAME 5000D RS ARGB White (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#f2f2f2", precios: { cg: 309800 } },
-    { id: "shadow800fx", nombre: "be quiet! Shadow Base 800 FX Black (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#1b1b1d" },
-    { id: "lightbase900fx", nombre: "be quiet! Light Base 900 FX Black (placas hasta 450 mm)", formatos: ["ATX", "mATX"], gpuMax: 450, color: "#1b1b1d", precios: { cg: 339100 } },
-    { id: "lightbase500lx-w", nombre: "be quiet! Light Base 500 LX White (placas hasta 410 mm)", formatos: ["ATX", "mATX"], gpuMax: 410, color: "#f2f2f2", precios: { cg: 225500 } },
-    { id: "cg530", nombre: "DeepCool CG530 4F Black (placas hasta 380 mm)", formatos: ["ATX", "mATX"], gpuMax: 380, precios: { cg: 109400 } },
-    { id: "xyz-atom-w", nombre: "XYZ Atom White (placas hasta 360 mm)", formatos: ["ATX", "mATX"], gpuMax: 360, color: "#f2f2f2", precios: { cg: 83750 } },
-    { id: "cc550", nombre: "DeepCool CC550 4F ARGB (placas hasta 370 mm)", formatos: ["ATX", "mATX"], gpuMax: 370, precios: { cg: 54337 } },
+    { id: "frame5000d-w", nombre: "Corsair FRAME 5000D RS ARGB White (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#f2f2f2", estilo: "frame", medidas: [24.5, 52, 50], precios: { cg: 309800 } },
+    { id: "shadow800fx", nombre: "be quiet! Shadow Base 800 FX Black (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#1b1b1d", estilo: "bequiet", medidas: [24, 50.3, 49.2] },
+    { id: "lightbase900fx", nombre: "be quiet! Light Base 900 FX Black (placas hasta 450 mm)", formatos: ["ATX", "mATX"], gpuMax: 450, color: "#1b1b1d", estilo: "pecera", medidas: [26, 53, 48], precios: { cg: 339100 } },
+    { id: "lightbase500lx-w", nombre: "be quiet! Light Base 500 LX White (placas hasta 410 mm)", formatos: ["ATX", "mATX"], gpuMax: 410, color: "#f2f2f2", estilo: "pecera", medidas: [23.5, 47, 45], precios: { cg: 225500 } },
+    { id: "cg530", nombre: "DeepCool CG530 4F Black (placas hasta 380 mm)", formatos: ["ATX", "mATX"], gpuMax: 380, estilo: "malla", medidas: [21.5, 47.3, 43.5], precios: { cg: 109400 } },
+    { id: "xyz-atom-w", nombre: "XYZ Atom White (placas hasta 360 mm)", formatos: ["ATX", "mATX"], gpuMax: 360, color: "#f2f2f2", estilo: "malla", medidas: [21, 44, 40], precios: { cg: 83750 } },
+    { id: "cc550", nombre: "DeepCool CC550 4F ARGB (placas hasta 370 mm)", formatos: ["ATX", "mATX"], gpuMax: 370, estilo: "vidrio-frente", medidas: [21, 45.7, 43.4], precios: { cg: 54337 } },
     { id: "mid", nombre: "Mid tower ATX genérico (placas hasta 360 mm)", formatos: ["ATX", "mATX"], gpuMax: 360 },
     { id: "midc", nombre: "Mid tower compacto genérico (placas hasta 320 mm)", formatos: ["ATX", "mATX"], gpuMax: 320 },
     { id: "mini", nombre: "Mini tower mATX genérico (placas hasta 290 mm)", formatos: ["mATX"], gpuMax: 290 },
@@ -1044,8 +1044,25 @@ function iniciar() {
 
     const atx = p.gabinete.formatos.includes("ATX");
     const [W, H, D] = p.gabinete.medidas || [atx ? 22 : 20, atx ? 46 : 38, Math.min(p.gabinete.gpuMax / 10 + 8, 48)];
-    const frame = p.gabinete.estilo === "frame";
+    const est = p.gabinete.estilo || "malla", frame = est === "frame", pecera = est === "pecera", bq = est === "bequiet";
     const cg = p.gabinete.color || "#1b1b1d";
+    const claro = new THREE.Color(cg).getHSL({}).l > 0.5;
+    const tono = claro ? "#cdcdcd" : "#2e2e31", hueco = claro ? "#7d7d7d" : "#0c0c0d";
+    const vidrioMat = () => new THREE.MeshStandardMaterial({ color: "#dfe6ea", roughness: 0.05, transparent: true, opacity: 0.08, depthWrite: false });
+    const cil = (padre, r, h, color, x, y, z, rot = [0, 0, 0]) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat(color));
+      m.position.set(x, y, z); m.rotation.set(...rot); m.castShadow = m.receiveShadow = true; padre.add(m); return m;
+    };
+    // Muchas piezas chicas iguales (malla, lamas) en una sola malla instanciada
+    const repetir = (padre, geo, color, pos) => {
+      const im = new THREE.InstancedMesh(geo, mat(color), pos.length), m4 = new THREE.Matrix4(), uno = new THREE.Vector3(1, 1, 1);
+      pos.forEach(([x, y, z, ang = 0], i) => im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ang), uno)));
+      im.castShadow = im.receiveShadow = true; padre.add(im); return im;
+    };
+    const lamas = (padre, w, h, z, color, paso = 0.6) => {
+      const pos = []; for (let y = -h / 2 + paso / 2; y < h / 2; y += paso) pos.push([0, y, z]);
+      return repetir(padre, new THREE.BoxGeometry(w, paso * 0.5, 0.3), color, pos);
+    };
 
     // Gabinete (fijo)
     const gab = parte(new THREE.Vector3(0, H / 2, 0), [0, 0, 0], p.gabinete.nombre.replace(/ \(.*\)$/, ""));
@@ -1053,18 +1070,88 @@ function iniciar() {
     caja(gab, W, 1, D, cg, 0, H / 2 - 0.5);
     caja(gab, 1, H, D, cg, -W / 2 + 0.5);
     caja(gab, W, H, 1, cg, 0, 0, -D / 2 + 0.5);
-    caja(gab, 1.5, H, 1.5, cg, W / 2 - 0.75, 0, D / 2 - 0.75);
     caja(gab, 1.5, H, 1.5, cg, -W / 2 + 0.75, 0, D / 2 - 0.75);
-    caja(gab, W - 1, 10, D - 1.5, cg, 0, -H / 2 + 6, 0.25); // tapa de la fuente
-    if (!frame) for (const [fx, fz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) caja(gab, 3, 1.2, 3, "#111111", fx * (W / 2 - 2.5), -H / 2 - 0.6, fz * (D / 2 - 3));
+    if (!pecera) caja(gab, 1.5, H, 1.5, cg, W / 2 - 0.75, 0, D / 2 - 0.75); // la pecera no tiene parante: vidrio frontal y lateral se juntan
+    caja(gab, W - 1, 10, D - 5, cg, 0, -H / 2 + 6, -2); // tapa de la fuente (deja lugar a los ventiladores del frente)
+
+    // Atrás: panel de la mother, tapas de los slots PCIe y hueco de la fuente
+    const zr = -D / 2 - 0.06, nSlots = Math.min(7, Math.floor((H - 30) / 2.03));
+    caja(gab, 4.4, 15.9, 0.12, hueco, -W / 2 + 3.6, H / 2 - 11, zr);
+    for (let i = 0; i < nSlots; i++) caja(gab, 11.5, 1.4, 0.12, tono, -W / 2 + 8, H / 2 - 20 - i * 2.03, zr);
+    caja(gab, 15, 8.6, 0.12, hueco, 0, -H / 2 + 5.5, zr);
+
     let panel = null;
+    if (!frame) {
+      // Techo: malla de ventilación y botonera adelante
+      const yt = H / 2 + 0.06;
+      caja(gab, W - 5, 0.1, D - 16, hueco, 0, yt, -3);
+      repetir(gab, new THREE.BoxGeometry(W - 5, 0.22, 0.5), cg,
+        Array.from({ length: 14 }, (_, i) => [0, yt + 0.08, -3 - (D - 16) / 2 + 0.5 + i * (D - 17) / 13]));
+      cil(gab, 0.7, 0.2, claro ? "#9a9a9a" : "#d6d6d6", W / 2 - 3, yt + 0.05, D / 2 - 3.5);
+      for (const [x, w] of [[-W / 2 + 3, 0.9], [-W / 2 + 5, 1.6], [-W / 2 + 7.4, 1.6]]) caja(gab, w, 0.12, 0.5, hueco, x, yt, D / 2 - 3.5);
+
+      // Patas: tubos en las mallas, rieles en el be quiet!, patas altas en las peceras
+      if (pecera) for (const [fx, fz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) cil(gab, 1.1, 2.6, "#111111", fx * (W / 2 - 2.2), -H / 2 - 1.3, fz * (D / 2 - 3));
+      else if (bq) for (const fx of [-1, 1]) { caja(gab, 1.6, 1, D - 3, "#111111", fx * (W / 2 - 2.4), -H / 2 - 0.5, 0); caja(gab, 1.2, 0.4, D - 3.6, tono, fx * (W / 2 - 2.4), -H / 2 - 1.15, 0); }
+      else for (const [fx, fz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) cil(gab, 1.4, 1.2, "#111111", fx * (W / 2 - 2.5), -H / 2 - 0.6, fz * (D / 2 - 3));
+
+      // Ventilación en el costado de la tapa de la fuente
+      if (pecera) caja(gab, 8, 2, 0.1, tono, (W - 1) / 2 + 0.05, -H / 2 + 6, D / 2 - 12).rotation.y = Math.PI / 2;
+      else for (let i = 0; i < 5; i++) caja(gab, 0.1, 0.5, D * 0.45, hueco, (W - 1) / 2 + 0.05, -H / 2 + 3.5 + i * 1.2, -2);
+
+      // Frente
+      panel = parte(new THREE.Vector3(0, H / 2, D / 2 + 0.6), [0, 0, 20], "");
+      const marco = (lado, arriba, abajo) => {
+        for (const sx of [-1, 1]) caja(panel, lado, H, 1.2, cg, sx * (W / 2 - lado / 2));
+        caja(panel, W, arriba, 1.2, cg, 0, H / 2 - arriba / 2);
+        caja(panel, W, abajo, 1.2, cg, 0, -H / 2 + abajo / 2);
+      };
+      if (est === "malla") {
+        // Malla plana de punta a punta: se ven los ventiladores a través
+        marco(1.1, 1.4, 2.6);
+        lamas(panel, W - 2.2, H - 4, 0, tono);
+        caja(panel, W - 2.2, 0.15, 0.1, hueco, 0, -H / 2 + 2.6, 0.65); // filete bajo la malla
+      } else if (bq) {
+        // be quiet!: malla en espiga, techo y base redondeados al frente
+        marco(1.4, 2, 3.4);
+        const pos = [];
+        for (let r = 0, y = -H / 2 + 4.2; y < H / 2 - 2.5; r++, y += 0.9)
+          for (let c = 0, x = -W / 2 + 2.3; x < W / 2 - 1.6; c++, x += 1.5) pos.push([x, y, 0, c % 2 ? 0.55 : -0.55]);
+        repetir(panel, new THREE.BoxGeometry(1.5, 0.26, 0.3), tono, pos);
+        for (const y of [H / 2 - 0.3, -H / 2 + 0.3]) cil(panel, 0.9, W, cg, 0, y, 0.2, [0, 0, Math.PI / 2]);
+        caja(panel, 0.35, H - 7, 0.1, claro ? "#9a9a9a" : "#5a5a5e", -W / 2 + 0.7, 0.4, 0.65); // filete lateral
+      } else if (pecera) {
+        // Pecera: frente de vidrio entero, con base gruesa y techo fino
+        caja(panel, 0.8, H, 1.2, cg, -W / 2 + 0.4);
+        caja(panel, W, 1, 1.2, cg, 0, H / 2 - 0.5);
+        caja(panel, W, 3.2, 1.6, cg, 0, -H / 2 + 1.6);
+        caja(panel, 5, 0.4, 0.1, tono, 0, -H / 2 + 1.6, 0.85);
+        const fv = new THREE.Mesh(new THREE.BoxGeometry(W - 0.8, H - 4.2, 0.3), vidrioMat());
+        fv.position.set(0.4, 0.5, 0); fv.raycast = () => {};
+        panel.add(fv);
+        partes.at(-1).vidrio = fv;
+        // Doble cámara: la fuente y los cables van en una cámara trasera, detrás de la mother
+        caja(gab, 7, H, D, cg, -W / 2 - 3.5, 0, 0);
+        for (let i = 0; i < 16; i++) caja(gab, 0.1, 0.5, D - 14, hueco, -W / 2 - 7.05, -H / 2 + 6 + i * 1.6, 0);
+      } else {
+        // Vidrio al frente con tomas de aire de malla a los costados
+        marco(1, 1.4, 2.6);
+        for (const sx of [-1, 1]) {
+          caja(panel, 2.4, H - 4, 0.5, hueco, sx * (W / 2 - 2.2), -0.6, -0.2);
+          lamas(panel, 2.4, H - 4, 0.1, tono, 0.5).position.set(sx * (W / 2 - 2.2), -0.6, 0);
+        }
+        const fv = new THREE.Mesh(new THREE.BoxGeometry(W - 6.8, H - 4, 0.3), vidrioMat());
+        fv.position.set(0, -0.6, 0.2); fv.raycast = () => {};
+        panel.add(fv);
+      }
+    }
     if (frame) {
       // Rasgos que identifican al FRAME 4000D: patas largas, techo de malla, rejillas en la tapa de la fuente y frente con relieve.
       const oscuro = "#2c2c2f";
       for (const fx of [-1, 1]) caja(gab, 2.2, 1.2, D - 4, "#111111", fx * (W / 2 - 2.5), -H / 2 - 0.6, 0);
       caja(gab, W - 4, 0.1, D - 8, "#8c8c8c", 0, H / 2 + 0.05, -1);
       for (let i = 0; i < 14; i++) caja(gab, W - 4, 0.3, 0.9, cg, 0, H / 2 + 0.15, -D / 2 + 3.5 + i * (D - 9) / 13);
-      for (let i = 0; i < 9; i++) caja(gab, 0.1, 5, 0.8, oscuro, (W - 1) / 2 + 0.05, -H / 2 + 6, D / 2 - 4 - i * 1.6);
+      for (let i = 0; i < 9; i++) caja(gab, 0.1, 5, 0.8, oscuro, (W - 1) / 2 + 0.05, -H / 2 + 6, D / 2 - 6 - i * 1.6);
 
       // Frente: marco, franja de abajo con logo y puertos, y rombos en relieve con huecos por donde se ven los ventiladores.
       panel = parte(new THREE.Vector3(0, H / 2, D / 2 + 1), [0, 0, 20], "");
@@ -1083,7 +1170,8 @@ function iniciar() {
       im.castShadow = im.receiveShadow = true;
       panel.add(im);
     }
-    ventilador(gab, 11, 0, H / 2 - 12, -D / 2 + 2.2, [0, Math.PI, 0], cg);
+    const tv = bq ? 14 : 12; // be quiet! viene con ventiladores de 140 mm
+    ventilador(gab, tv - 1, 0, H / 2 - 12, -D / 2 + 2.2, [0, Math.PI, 0], cg);
 
     // Vidrio lateral: se corre y se desvanece al explotar
     const vidrio = parte(new THREE.Vector3(W / 2 - 0.2, H / 2, 0), [6, 0, 0], "");
@@ -1095,8 +1183,13 @@ function iniciar() {
 
     // Ventiladores frontales
     const nf = atx ? 3 : 2;
-    const frente = parte(new THREE.Vector3(0, H / 2 + 4, D / 2 - 1.6), [0, 0, 12], `${nf} ventiladores frontales`);
-    for (let i = 0; i < nf; i++) ventilador(frente, 12, 0, (i - (nf - 1) / 2) * 12.6, 0, [0, 0, 0], cg);
+    // En la pecera no hay entrada al frente: los ventiladores toman aire desde abajo, sobre la tapa de la fuente.
+    const frente = pecera
+      ? parte(new THREE.Vector3(2, 12.4, -1), [16, -2, 0], `${nf} ventiladores inferiores`)
+      : parte(new THREE.Vector3(0, H / 2 + (bq ? 2 : 4), D / 2 - 1.6 - (bq ? 0.4 : 0)), [0, 0, 12], `${nf} ventiladores frontales`);
+    for (let i = 0; i < nf; i++) pecera
+      ? ventilador(frente, tv, 0, 0, (i - (nf - 1) / 2) * (tv + 0.6), [-Math.PI / 2, 0, 0], cg)
+      : ventilador(frente, tv, 0, (i - (nf - 1) / 2) * (tv + 0.6), 0, [0, 0, 0], cg);
 
     // Motherboard
     const mh = p.mobo.formato === "ATX" ? 30.5 : 24.4, md = 24.4;
@@ -1286,7 +1379,7 @@ function iniciar() {
     for (const pt of partes) {
       pt.g.position.copy(pt.base).addScaledVector(pt.delta, s);
       pt.g.rotation.set(pt.giro[0] * s, pt.giro[1] * s, pt.giro[2] * s);
-      if (pt.vidrio) pt.vidrio.material.opacity = 0.18 * (1 - s);
+      if (pt.vidrio) pt.vidrio.material.opacity = (pt.vidrio.userData.op ??= pt.vidrio.material.opacity) * (1 - s);
     }
     if (!quieto) for (const a of aspas) a.rotation.z += 0.12;
     // La cámara acompaña el centro y se aleja a medida que se separan las piezas (respeta el giro/zoom del usuario).
