@@ -379,7 +379,23 @@ const TIENDAS = {
   fh: ["Full H4rd", q => `https://fullh4rd.com.ar/cat/search/${encodeURIComponent(q)}`],
 };
 const sinParen = s => s.replace(/ \(.*\)$/, "");
-const mejorPrecio = c => Object.entries(c.precios || {}).sort((a, b) => a[1] - b[1])[0]; // [tienda, precio] o undefined
+// Piezas sin precio publicado en las tiendas relevadas: estimado a partir de productos parecidos que sí tienen precio.
+const ESTIMADOS = {
+  cpu: { "5700x3d": 520000 /* entre 5700X y 5800X3D */, "265k": 640000 /* entre 245K y 270K Plus */, "14600k": 560000 /* entre 14400F y 14700K */ },
+  mobo: { b650: 260000 /* entre B650M Pro RS y B850 Pro RS */, x870sl: 420000 /* entre X870 Pro RS y X870 Riptide */, b650m: 180000, a620m: 125000 /* como A620M-K */,
+    b550: 200000 /* AM4 de gama media */, b760: 230000 /* entre B760M-E y B760M Steel Legend */, b760m4: 150000, z890: 480000 /* algo más que Z790 TUF */ },
+  ram: { "d5-32": 1050000 /* como KLEVV/Patriot 32 GB */, "d5-64": 2170000 /* como KLEVV 64 GB */, "d5-16": 610000, "d5-16x1": 530000,
+    "fury-d4-32": 600000 /* 4 módulos DDR4 8 GB RGB a ~150.000 */, "d4-32": 520000 /* como Corsair/Team DDR4 32 GB */, "d4-16": 290000 },
+  gpu: { "rx9070xt-sl": 1850000 /* entre las RX 9070 XT de Compra Gamer */ },
+  fuente: { f550: 105000, f650: 120000, f750: 138000 /* como CM MWE 750 Gold */, f850: 165000 /* como ASRock/CM 850 Gold */,
+    rm1000e: 220000 /* como ASRock Steel Legend 1000 */, f1000: 215000 },
+  cooler: { generico: 40000 /* torre básica como MSI AA13 */, "frozn-a620w": 75000 /* doble torre ARGB */ },
+  ssd: { "nvme-1tb": 300000 /* entre NV3 y Legend 860 1 TB */, "wd-sn770-500": 210000, "wd-sn770-1tb": 340000 /* como Legend 900 Pro 1 TB */ },
+  gabinete: { shadow800fx: 290000 /* entre Light Base 500 LX y 900 FX */, mid: 90000, midc: 70000, mini: 55000 },
+};
+for (const [s, xs] of Object.entries(ESTIMADOS)) for (const [id, v] of Object.entries(xs)) CAT[s].find(c => c.id === id).estimado = v;
+console.assert(Object.values(CAT).flat().every(c => c.precios || c.estimado), "hay piezas sin precio ni estimado");
+const mejorPrecio = c => Object.entries(c.precios || {}).sort((a, b) => a[1] - b[1])[0] || ["est", c.estimado]; // [tienda, precio]; "est" = estimado
 const SLOTS = [["cpu", "Procesador"], ["cooler", "Cooler"], ["mobo", "Motherboard"], ["ram", "Memoria RAM"], ["gpu", "Placa de video"], ["ssd", "SSD"], ["fuente", "Fuente"], ["gabinete", "Gabinete"]];
 // Tu PC real, armada por Compra Gamer.
 const PIEZAS_MI_PC = { cpu: "7800x3d", cooler: "frozn-a620w", mobo: "x870sl", ram: "klevv-32w", gpu: "rx9070xt", ssd: "nv3-500", fuente: "rm1000e", gabinete: "frame4000d", tienda: "Compra Gamer (armada por ellos)" };
@@ -390,7 +406,7 @@ const PC_5700G = { nombre: "PC Ryzen 5700G", mia: true, tienda: "", precio: 0, c
 // Versiones NVIDIA de las dos PCs: mismas piezas con la RTX 5070 Ti, rival directa de la RX 9070 XT.
 // Precio: el de Mi PC cambiando la placa a precios de Compra Gamer (4.850.272 − 1.905.750 + 2.666.400).
 const PCS_NVIDIA = [
-  { ...PIEZAS_MI_PC, nombre: "Mi PC versión NVIDIA", tienda: "Compra Gamer (precio estimado)", mia: true, gpu: "rtx5070ti-prime", precio: 5610922,
+  { ...PIEZAS_MI_PC, nombre: "Mi PC versión NVIDIA", tienda: "Compra Gamer", mia: true, gpu: "rtx5070ti-prime", precio: 5610922, precioEstimado: true,
     nota: "Igual a Mi PC pero con ASUS Prime RTX 5070 Ti en lugar de la RX 9070 XT. Precio estimado: el de Mi PC cambiando la placa." },
   { ...PC_5700G, nombre: "PC Ryzen 5700G versión NVIDIA", gpu: "rtx5070ti-prime",
     nota: "Igual a la PC Ryzen 5700G pero con ASUS Prime RTX 5070 Ti en lugar de la RX 9070 XT. " + PC_5700G.nota },
@@ -469,7 +485,10 @@ const requisitos = [
 // ---------- Lógica ----------
 const pieza = (slot, id) => CAT[slot].find(c => c.id === id) || CAT[slot][0];
 const piezas = b => Object.fromEntries(SLOTS.map(([s]) => [s, pieza(s, b[s])]));
-const sumaPiezas = p => SLOTS.reduce((r, [s, et]) => { const m = mejorPrecio(p[s]); if (m) r.total += m[1]; else r.faltan.push(et); return r; }, { total: 0, faltan: [] });
+const sumaPiezas = p => SLOTS.reduce((r, [s, et]) => { const m = mejorPrecio(p[s]); r.total += m[1]; if (m[0] === "est") r.estimadas.push(et.toLowerCase()); return r; }, { total: 0, estimadas: [] });
+// Precio de una PC: el cargado a mano o, si no hay, la suma de piezas (siempre estimado: no incluye armado).
+const precioPC = a => a.precio ? { v: a.precio, est: !!a.precioEstimado } : { v: sumaPiezas(piezas(a)).total, est: true };
+const fmtPrecio = x => pesos.format(x.v) + (x.est ? " (estimado)" : "");
 const consumoTotal = p => p.cpu.consumo + p.gpu.consumo + 75; // 75 W: mother, RAM, discos, ventiladores
 
 function compatibilidad(p) {
@@ -522,6 +541,7 @@ if (!estado.con5700g) { if (!estado.armados.some(a => a.nombre === PC_5700G.nomb
 // Datos que llegaron después: fuente y discos de la PC del 5700G.
 if (!estado.con5700gDiscos) { estado.armados.forEach(a => { if (a.nombre === PC_5700G.nombre) Object.assign(a, { ssd: PC_5700G.ssd, fuente: PC_5700G.fuente, nota: PC_5700G.nota }); }); estado.con5700gDiscos = true; }
 if (!estado.conNvidia) { for (const n of PCS_NVIDIA) if (!estado.armados.some(a => a.nombre === n.nombre)) estado.armados.push({ link: "", ...structuredClone(n) }); estado.conNvidia = true; }
+if (!estado.conEstimados) { estado.armados.forEach(a => { if (a.nombre === "Mi PC versión NVIDIA") Object.assign(a, { tienda: "Compra Gamer", precioEstimado: true }); }); estado.conEstimados = true; }
 const abiertas = new Set(estado.armados.flatMap((a, i) => a.mia ? [i] : []).slice(0, 1)); // la primera arranca abierta
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch {} };
 const actual = () => estado.armados[estado.sel];
@@ -557,7 +577,7 @@ function renderForm() {
     </div>`;
   document.getElementById("componentes").innerHTML = `<label>Nombre de la PC<input data-campo="nombre" value="${esc(b.nombre)}"></label>` +
     SLOTS.map(([s, etiqueta]) => `<label>${etiqueta}<select data-campo="${s}">${CAT[s].map(c =>
-      `<option value="${c.id}"${c.id === pieza(s, b[s]).id ? " selected" : ""}>${esc(c.nombre)}${mejorPrecio(c) ? " · " + pesos.format(mejorPrecio(c)[1]) : ""}</option>`).join("")}</select></label>`).join("");
+      `<option value="${c.id}"${c.id === pieza(s, b[s]).id ? " selected" : ""}>${esc(c.nombre)}${" · " + pesos.format(mejorPrecio(c)[1]) + (mejorPrecio(c)[0] === "est" ? " (estimado)" : "")}</option>`).join("")}</select></label>`).join("");
 }
 
 const compatHTML = c => c.map(x => `<li class="${x.nivel}">${esc(x.txt)}</li>`).join("");
@@ -590,20 +610,20 @@ function juegosHTML(p) {
 
 function preciosHTML(c) {
   const ps = Object.entries(c.precios || {}).sort((x, y) => x[1] - y[1]);
+  if (!ps.length) return `<br><small class="muted">${pesos.format(c.estimado)} (estimado)</small>`;
   return ps.length ? "<br><small>" + ps.map(([t, v]) =>
     `<a href="${esc(TIENDAS[t][1](sinParen(c.nombre)))}" target="_blank" rel="noopener noreferrer">${TIENDAS[t][0]}: ${pesos.format(v)}</a>`).join(" · ") + "</small>" : "";
 }
 
 function fichaHTML(a, i) {
   const p = piezas(a), [modo, res] = modoRes(), w = consumoTotal(p), link = linkSeguro(a.link);
-  const ranking = estado.armados.filter(o => o.precio > 0)
-    .map(o => o.precio / rendimiento(piezas(o), "fps", "1440").fps).sort((x, y) => x - y);
-  const miPesoFps = a.precio ? a.precio / rendimiento(p, "fps", "1440").fps : null;
+  const ranking = estado.armados.map(o => precioPC(o).v / rendimiento(piezas(o), "fps", "1440").fps).sort((x, y) => x - y);
+  const miPesoFps = precioPC(a).v / rendimiento(p, "fps", "1440").fps;
   const fila = (k, v, c) => `<tr><td>${k}</td><td>${v}${c ? preciosHTML(c) : ""}</td></tr>`;
   const sp = sumaPiezas(p);
   return `<div class="ficha">
     <p>${esc(a.tienda || "Sin tienda")}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver publicación ↗</a>` : ""}
-      ${a.precio ? ` · <b>${pesos.format(a.precio)}</b>` : ""}</p>
+      · <b>${fmtPrecio(precioPC(a))}</b></p>
     ${a.nota ? `<p class="muted">${esc(a.nota)}</p>` : ""}
     <h3>Componentes</h3>
     <table>
@@ -616,7 +636,7 @@ function fichaHTML(a, i) {
       ${fila("Fuente", `${esc(p.fuente.nombre)} (consumo estimado ~${w} W)`, p.fuente)}
       ${fila("Gabinete", esc(p.gabinete.nombre), p.gabinete)}
     </table>
-    <p>Comprando cada pieza donde está más barata: <b>${pesos.format(sp.total)}</b>${sp.faltan.length ? ` <span class="muted">(sin precio: ${sp.faltan.join(", ").toLowerCase()})</span>` : ""}</p>
+    <p>Comprando cada pieza donde está más barata: <b>${pesos.format(sp.total)}</b>${sp.estimadas.length ? ` <span class="muted">(con precio estimado: ${sp.estimadas.join(", ")})</span>` : ""}</p>
     <h3>Cuello de botella</h3><div class="cuello">${cuelloHTML(p, modo, res)}</div>
     <h3>FPS estimados</h3><div class="fps">${fpsHTML(p)}</div>
     <h3>Precio por rendimiento</h3>
@@ -632,7 +652,7 @@ function renderMias() {
   document.getElementById("mias").innerHTML = mias.length ? mias.map(([a, i]) => {
     const p = piezas(a), err = compatibilidad(p).some(c => c.nivel === "error");
     return `<details data-i="${i}"${abiertas.has(i) ? " open" : ""}><summary><b>${esc(a.nombre || "Sin nombre")}</b>
-      <span class="muted">${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)}${a.precio ? " · " + pesos.format(a.precio) : ""}</span>
+      <span class="muted">${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)} · ${fmtPrecio(precioPC(a))}</span>
       <span class="${err ? "bad" : "good"}">${err ? "✗ No arma" : "✓ Compatible"}</span></summary>${fichaHTML(a, i)}</details>`;
   }).join("") : `<p class="muted">Todavía no guardaste ninguna. Elegí un armado y tocá "Guardar en Mis PCs".</p>`;
 }
@@ -640,9 +660,9 @@ function renderMias() {
 function renderPerfiles() {
   const mias = estado.armados.flatMap((a, i) => a.mia ? [[a, i]] : []);
   document.getElementById("perfiles").innerHTML = mias.map(([a, i]) => {
-    const p = piezas(a), sp = sumaPiezas(p), precio = a.precio || (sp.faltan.length ? 0 : sp.total); // suma parcial engañaría
+    const p = piezas(a), precio = precioPC(a);
     return `<button data-perfil="${i}" aria-pressed="${i === estado.sel}"><b>${esc(a.nombre || "Sin nombre")}</b>
-      <small>${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)}${precio ? " · " + pesos.format(precio) : ""}</small></button>`;
+      <small>${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)} · ${fmtPrecio(precio)}</small></button>`;
   }).join("") + `<button data-accion="nueva-mia">+ Nueva PC</button>`;
 }
 
@@ -660,24 +680,24 @@ function renderComparar() {
     sel.innerHTML = mias.map(i => `<option value="${i}"${i === estado.comparar[k] ? " selected" : ""}>${esc(estado.armados[i].nombre || "Sin nombre")}</option>`).join("");
   });
   const [modo, res] = modoRes();
-  const lado = i => { const a = estado.armados[i], p = piezas(a), sp = sumaPiezas(p);
-    return { a, p, precio: a.precio || (sp.faltan.length ? 0 : sp.total), r: m => rendimiento(p, ...m) }; };
+  const lado = i => { const a = estado.armados[i], p = piezas(a), pc = precioPC(a);
+    return { a, p, precio: pc.v, est: pc.est, r: m => rendimiento(p, ...m) }; };
   const A = lado(x), B = lado(y);
   const fila = (k, va, vb) => `<tr><td>${k}</td><td>${va}</td><td>${vb}</td></tr>`;
   // mayor = true si gana el número más alto
-  const num2 = (k, fa, fb, fmt, mayor = true) => {
+  const num2 = (k, fa, fb, fmt, mayor = true, suf = ["", ""]) => {
     if (!fa || !fb) return fila(k, fa ? fmt(fa) : "—", fb ? fmt(fb) : "—");
     const ga = mayor ? fa > fb : fa < fb, gb = mayor ? fb > fa : fb < fa;
     const dif = fb / fa - 1;
-    return fila(k, `<span class="${ga ? "gana" : ""}">${fmt(fa)}</span>`,
-      `<span class="${gb ? "gana" : ""}">${fmt(fb)}</span>${Math.abs(dif) >= 0.005 ? ` <small class="muted">(${pct(dif * 100)})</small>` : ""}`);
+    return fila(k, `<span class="${ga ? "gana" : ""}">${fmt(fa)}</span>${suf[0]}`,
+      `<span class="${gb ? "gana" : ""}">${fmt(fb)}</span>${suf[1]}${Math.abs(dif) >= 0.005 ? ` <small class="muted">(${pct(dif * 100)})</small>` : ""}`);
   };
   const nombre = c => esc(sinParen(c.nombre));
   const err = s => compatibilidad(s.p).filter(c => c.nivel === "error").length;
   const modos = [["fps", "1440", "1440p sin RT"], ["fps", "4k", "4K sin RT"], ["rt", "1440", "1440p con RT"], ["rt", "4k", "4K con RT"]];
   document.getElementById("tabla-comparar").innerHTML =
     `<thead><tr><th></th><th class="l">${esc(A.a.nombre)}</th><th class="l">${esc(B.a.nombre)}</th></tr></thead><tbody>` +
-    num2("Precio", A.precio, B.precio, v => pesos.format(v), false) +
+    num2("Precio", A.precio, B.precio, v => pesos.format(v), false, [A, B].map(x => x.est ? ' <small class="muted">(estimado)</small>' : "")) +
     modos.map(([m, rs, et]) => num2("FPS " + et, A.r([m, rs]).fps, B.r([m, rs]).fps, v => num.format(v))).join("") +
     num2("Pesos por FPS (1440p)", A.precio && A.precio / A.r(["fps", "1440"]).fps, B.precio && B.precio / B.r(["fps", "1440"]).fps, v => pesos.format(Math.round(v)), false) +
     fila("Cuello de botella", ...[A, B].map(s => s.r([modo, res]).cuello === "cpu" ? "Procesador" : "Placa de video")) +
@@ -692,7 +712,8 @@ function renderResultados() {
   renderTabs();
   renderPerfiles();
   const sp = sumaPiezas(piezas(actual()));
-  document.getElementById("suma").innerHTML = `Por piezas, cada una donde está más barata: <b>${pesos.format(sp.total)}</b>${sp.faltan.length ? ` (sin precio: ${sp.faltan.join(", ").toLowerCase()})` : ""} <button data-accion="usar-suma">Usar como precio</button>`;
+  document.querySelector('#form [data-campo="precio"]').placeholder = pesos.format(sp.total) + " (estimado)";
+  document.getElementById("suma").innerHTML = `Por piezas, cada una donde está más barata: <b>${pesos.format(sp.total)}</b>${sp.estimadas.length ? ` (estimado: ${sp.estimadas.join(", ")} sin precio publicado)` : ""} <button data-accion="usar-suma">Usar como precio</button>`;
   const p = piezas(actual()), [modo, res] = modoRes();
   document.getElementById("compat").innerHTML = compatHTML(compatibilidad(p));
   document.getElementById("cuello").innerHTML = cuelloHTML(p, modo, res);
@@ -709,9 +730,9 @@ function renderTabla(modo, res) {
     const err = compatibilidad(p).some(c => c.nivel === "error");
     return `<tr class="${i === estado.sel ? "sel" : ""}">
       <td>${esc(a.nombre)}<span class="sub">${esc(a.tienda)} · ${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)}</span></td>
-      <td>${a.precio ? pesos.format(a.precio) : "—"}</td>
+      <td>${fmtPrecio(precioPC(a))}</td>
       <td>${num.format(r.fps)}</td>
-      <td>${a.precio ? pesos.format(Math.round(a.precio / r.fps)) : "—"}</td>
+      <td>${pesos.format(Math.round(precioPC(a).v / r.fps))}</td>
       <td class="l">${r.cuello === "cpu" ? "Procesador" : "Placa de video"}</td>
       <td class="l ${err ? "bad" : "good"}">${err ? "✗ No arma" : "✓ Compatible"}</td></tr>`;
   }).join("");
@@ -722,13 +743,13 @@ function renderTabla(modo, res) {
 function dibujar(modo, res) {
   const cont = document.getElementById("chart");
   if (!window.d3) { cont.innerHTML = '<p class="muted">No se pudo cargar el gráfico (sin conexión al CDN de D3). Los datos están en la tabla.</p>'; return; }
-  const datos = estado.armados.map((a, i) => ({ a, i, fps: rendimiento(piezas(a), modo, res).fps }))
-    .filter(d => d.a.precio > 0).sort((x, y) => x.a.precio - y.a.precio);
+  const datos = estado.armados.map((a, i) => ({ a, i, pc: precioPC(a), fps: rendimiento(piezas(a), modo, res).fps }))
+    .sort((x, y) => x.pc.v - y.pc.v);
   if (!datos.length) { cont.innerHTML = '<p class="muted">Cargá el precio de algún armado para verlo acá.</p>'; return; }
 
   const w = Math.max(320, cont.clientWidth), h = w < 560 ? 300 : 380;
   const m = { top: 24, right: 20, bottom: 44, left: 48 };
-  const [pmin, pmax] = d3.extent(datos, d => d.a.precio);
+  const [pmin, pmax] = d3.extent(datos, d => d.pc.v);
   const x = d3.scaleLinear().domain([pmin * 0.96, pmax * 1.02 + 1]).range([m.left, w - m.right]);
   const y = d3.scaleLinear().domain([0, d3.max(datos, d => d.fps) * 1.15]).nice().range([h - m.bottom, m.top]);
 
@@ -742,15 +763,15 @@ function dibujar(modo, res) {
   svg.append("text").attr("x", m.left).attr("y", 12).style("fill", "var(--muted)").text("FPS estimados");
 
   const g = svg.append("g").selectAll("g").data(datos).join("g")
-    .attr("transform", d => `translate(${x(d.a.precio)},${y(d.fps)})`).style("cursor", "pointer")
+    .attr("transform", d => `translate(${x(d.pc.v)},${y(d.fps)})`).style("cursor", "pointer")
     .on("click", (_, d) => { estado.sel = d.i; guardar(); renderForm(); renderResultados(); });
   g.append("circle").attr("r", d => d.i === estado.sel ? 9 : 7)
     .style("fill", d => d.i === estado.sel ? "var(--accent)" : "var(--dot)")
-    .append("title").text(d => `${d.a.nombre}: ${pesos.format(d.a.precio)}, ${num.format(d.fps)} FPS`);
+    .append("title").text(d => `${d.a.nombre}: ${fmtPrecio(d.pc)}, ${num.format(d.fps)} FPS`);
   g.append("text")
     // etiqueta abajo si hay otro punto cerca y más arriba, para que no se pisen
-    .attr("y", d => datos.some(o => o !== d && Math.abs(x(o.a.precio) - x(d.a.precio)) < 90 && o.fps > d.fps) ? 22 : -14)
-    .attr("text-anchor", d => x(d.a.precio) > w * 0.85 ? "end" : x(d.a.precio) < w * 0.15 ? "start" : "middle")
+    .attr("y", d => datos.some(o => o !== d && Math.abs(x(o.pc.v) - x(d.pc.v)) < 90 && o.fps > d.fps) ? 22 : -14)
+    .attr("text-anchor", d => x(d.pc.v) > w * 0.85 ? "end" : x(d.pc.v) < w * 0.15 ? "start" : "middle")
     .style("font-weight", d => d.i === estado.sel ? 700 : 400)
     .text(d => d.a.nombre);
 }
@@ -759,6 +780,7 @@ function dibujar(modo, res) {
 document.addEventListener("input", e => {
   const c = e.target.dataset.campo; if (!c) return;
   actual()[c] = c === "precio" ? Math.max(0, Number(e.target.value) || 0) : e.target.value;
+  if (c === "precio") delete actual().precioEstimado; // lo cargó a mano
   guardar(); renderResultados();
 });
 document.addEventListener("change", e => { if (["link", "nombre"].includes(e.target.dataset.campo)) renderForm(); });
@@ -771,7 +793,7 @@ document.addEventListener("click", e => {
     estado.sel = estado.armados.length - 1; abiertas.add(estado.sel);
     setTimeout(() => { const n = document.querySelector('#componentes [data-campo="nombre"]'); n.focus(); n.select(); });
   }
-  else if (t.dataset.accion === "usar-suma") actual().precio = sumaPiezas(piezas(actual())).total;
+  else if (t.dataset.accion === "usar-suma") { const sp = sumaPiezas(piezas(actual())); actual().precio = sp.total; actual().precioEstimado = sp.estimadas.length > 0; }
   else if (t.dataset.editar) { estado.sel = +t.dataset.editar; setTimeout(() => document.getElementById("tabs").scrollIntoView({ behavior: "smooth" })); }
   else if (t.dataset.accion === "mia") { actual().mia = !actual().mia; if (actual().mia) abiertas.add(estado.sel); }
   else if (t.dataset.accion === "nuevo") { estado.armados.push({ ...structuredClone(actual()), nombre: "Armado nuevo", tienda: "", link: "", precio: 0 }); estado.sel = estado.armados.length - 1; }
@@ -1145,6 +1167,7 @@ function iniciar() {
     }[slot];
     const ps = Object.entries(CAT[slot] ? p[slot].precios || {} : {}).sort((x, y) => x[1] - y[1]);
     if (ps.length) datos.push(["Precio", ps.map(([t, v]) => `${TIENDAS[t][0]} ${pesos.format(v)}`).join(" · ")]);
+    else if (CAT[slot]) datos.push(["Precio", `${pesos.format(p[slot].estimado)} (estimado)`]);
     return `<h3>${TEXTOS[slot][0]}</h3><p class="muted" style="margin-top:0">${TEXTOS[slot][1]}</p>
       <table>${datos.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
       ${CAT[slot] ? `<div class="fila"><button data-cambiar="${slot}">Cambiar esta pieza</button></div>` : ""}`;
