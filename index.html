@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Armador de PC gamer</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #5f6368; --line: #dcdcd8;
+    --dot: #8a8f98; --accent: #111111; --on-accent: #ffffff; --good: #1a7f37; --warn: #a15c00; --bad: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214; --card: #1c1c1f; --text: #ececf0; --muted: #a0a0a8; --line: #333338;
+      --dot: #8d93a0; --accent: #ffffff; --on-accent: #111111; --good: #4ac26b; --warn: #f0b429; --bad: #ff6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .layout { display: grid; gap: 0 1.25rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 900px) {
+    .layout { grid-template-columns: 300px minmax(0, 1fr); }
+    /* fija al hacer scroll, así cambiás piezas mirando el gráfico o las tablas */
+    aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding-bottom: 1rem; }
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+  h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); margin: 0 0 .25rem; }
+  h2 { font-size: 1.2rem; margin: 0 0 .6rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
+  p { margin: .25rem 0 1rem; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 1rem; margin-top: 1.25rem; }
+  button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line);
+    border-radius: 999px; padding: .35rem .8rem; cursor: pointer; font-size: .9rem; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: .25rem; flex-wrap: wrap; align-items: center; }
+  legend { font-size: .85rem; color: var(--muted); margin-bottom: .25rem; width: 100%; }
+  fieldset label { cursor: pointer; }
+  fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+  fieldset span { display: inline-block; padding: .35rem .8rem; border: 1px solid var(--line);
+    border-radius: 999px; font-size: .9rem; }
+  fieldset input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .editor { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+  @media (min-width: 820px) { .editor { grid-template-columns: 1fr 1fr; } }
+  .campos { display: grid; gap: .6rem; }
+  .campos label { display: grid; gap: .15rem; font-size: .85rem; color: var(--muted); }
+  .campos input, .campos select { font: inherit; font-size: .95rem; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 999px; padding: .45rem .9rem; width: 100%; }
+  /* flecha propia: chevron oscuro dentro de un círculo gris claro */
+  .campos select { appearance: none; -webkit-appearance: none; padding-right: 2.6rem; cursor: pointer;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23d4d4d4'/%3E%3Cpath d='M7.5 10l4.5 4.5 4.5-4.5' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .35rem center / 1.5rem; }
+  .fila { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .4rem; }
+  ul.chequeos { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; font-size: .92rem; }
+  ul.chequeos li::before { display: inline-block; width: 1.4em; font-weight: 700; }
+  li.ok::before { content: "✓"; color: var(--good); }
+  li.warn::before { content: "!"; color: var(--warn); }
+  li.error::before { content: "✗"; color: var(--bad); }
+  .cuello { border-left: 4px solid var(--accent); padding: .5rem .75rem; background: var(--bg); border-radius: 0 8px 8px 0; }
+  .fps { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+  .fps div { background: var(--bg); border-radius: 8px; padding: .5rem .6rem; }
+  .fps b { font-size: 1.4rem; display: block; }
+  .fps small { color: var(--muted); }
+  #chart svg { width: 100%; height: auto; display: block; }
+  #chart text { fill: var(--text); font-size: 12px; }
+  #chart .axis path, #chart .axis line { stroke: var(--line); }
+  #chart .axis text { fill: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { padding: .5rem .6rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; }
+  tr.sel td { font-weight: 700; }
+  tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .sub { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; }
+  a { color: var(--accent); }
+  input[type=range] { accent-color: var(--accent); }
+  .visor-wrap { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+  #visor3d { flex: 1 1 460px; }
+  #info3d { flex: 1 1 230px; max-width: 100%; background: var(--bg); border-radius: 10px; padding: .8rem; font-size: .92rem; }
+  #info3d h3 { margin: 0 0 .2rem; color: var(--accent); }
+  #info3d table td { white-space: normal; text-align: left; padding: .35rem .4rem; }
+  #info3d table td:first-child { color: var(--muted); }
+  #visor3d { position: relative; overflow: hidden; border-radius: 10px; min-height: 200px; touch-action: none; }
+  #visor3d canvas { display: block; width: 100%; }
+  .etq { position: absolute; left: 0; top: 0; font-size: 12px; background: var(--card); color: var(--text);
+    border: 1px solid var(--line); padding: 2px 7px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+  details { border: 1px solid var(--line); border-radius: 10px; margin-bottom: .6rem; }
+  details[open] { border-color: var(--accent); }
+  summary { cursor: pointer; padding: .7rem .9rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; }
+  summary b { font-size: 1.05rem; }
+  .ficha { padding: 0 .9rem .9rem; }
+  .ficha table td:first-child { color: var(--muted); }
+  .ficha td { white-space: normal; text-align: left; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Armador de PC gamer</h1>
+  <p class="muted">Cambiá cualquier componente y fijate al toque si es compatible, cuántos FPS da y dónde está el cuello de botella. Los armados se guardan en este navegador.</p>
+
+  <div class="controls">
+    <fieldset>
+      <legend>Resolución</legend>
+      <label><input type="radio" name="res" value="1440" checked><span>1440p</span></label>
+      <label><input type="radio" name="res" value="4k"><span>4K</span></label>
+    </fieldset>
+    <fieldset>
+      <legend>Modo</legend>
+      <label><input type="radio" name="modo" value="fps" checked><span>Sin ray tracing</span></label>
+      <label><input type="radio" name="modo" value="rt"><span>Con ray tracing</span></label>
+    </fieldset>
+  </div>
+
+  <div class="layout">
+  <aside>
+    <section>
+      <h2>Componentes</h2>
+      <div id="componentes" class="campos"></div>
+    </section>
+  </aside>
+  <div>
+  <section>
+    <h2>Mis PCs</h2>
+    <div class="controls" style="margin-bottom:.6rem;align-items:center">
+      <span class="muted">En 3D: <b id="nombre3d"></b></span>
+      <button id="btn-explotar" aria-pressed="false">Explotar</button>
+      <label class="muted" style="display:flex;gap:.5rem;align-items:center">Separación
+        <input id="rango-explotar" type="range" min="0" max="1" step="0.01" value="0"></label>
+    </div>
+    <div class="visor-wrap">
+      <div id="visor3d" role="img" aria-label="Modelo 3D de la PC elegida. Arrastrá para girar, rueda o pellizco para acercar."><p class="muted">Cargando el modelo 3D…</p></div>
+      <div id="info3d" aria-live="polite"><p class="muted">Tocá una pieza del modelo para ver qué es y sus características.</p></div>
+    </div>
+    <p class="muted">Tocá una pieza para ver qué es. Arrastrá para girar, usá la rueda o pellizcá para acercar. Abrí una de tus PCs abajo para verla en 3D. Modelo simplificado, no a escala exacta.</p>
+    <div id="mias"></div>
+  </section>
+  <section>
+    <h2>Tus armados</h2>
+    <div id="tabs" aria-label="Armados guardados"></div>
+    <div class="editor">
+      <div id="form" class="campos"></div>
+      <div>
+        <h3 style="margin-top:0">Cuello de botella</h3>
+        <div id="cuello" class="cuello"></div>
+        <h3>FPS estimados</h3>
+        <div id="fps" class="fps"></div>
+        <h3>Compatibilidad</h3>
+        <ul id="compat" class="chequeos"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>¿Cuánto rinde por lo que sale?</h2>
+    <div id="chart"></div>
+    <p class="muted">Cada punto es un armado con precio cargado: más a la derecha, más caro; más arriba, más FPS. El resaltado es el que estás editando.</p>
+  </section>
+
+  <section>
+    <h2>Todos los armados</h2>
+    <div class="table-wrap"><table id="tabla-armados"></table></div>
+  </section>
+
+  <section>
+    <h2>Juegos recientes: RX 9070 XT vs. RTX 5070 Ti</h2>
+    <p class="muted">Cada fila es una medición real de una fuente distinta. Como cada sitio usa otra escena y otros ajustes, no se promedian los FPS: se promedia cuánto más rápida o más lenta es la RX 9070 XT, por separado con y sin ray tracing.</p>
+    <div class="table-wrap"><table id="tabla-juegos"></table></div>
+    <p class="muted">Sin comparativa confiable todavía: <b>007 First Light</b> (solo hay estimaciones de calculadoras de FPS, no mediciones de las dos placas) y <b>Subnautica 2</b> (solo hay mediciones de la RX 9070 XT). <b>GTA VI</b>, <b>Pokémon Pokopia</b> y <b>Zelda: Ocarina of Time</b> no tienen versión de PC en Steam.</p>
+  </section>
+
+  <section>
+    <h2>Lo que pide Steam</h2>
+    <p class="muted">Requisitos oficiales de cada página de Steam (diciembre 2026). Cualquiera de los armados de arriba supera con margen los recomendados.</p>
+    <div class="table-wrap"><table id="tabla-requisitos"></table></div>
+  </section>
+  </div>
+  </div>
+
+  <p class="muted">FPS de placas: jerarquía de GPUs de Tom's Hardware (junio 2026), ultra, sin reescalado, medidos con un procesador tope. El límite del procesador es una estimación propia aproximada (índice relativo, 9800X3D = 100). Largos de placa aproximados: confirmalos en la ficha del modelo.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script>
+// ---------- Catálogo (sumá componentes acá) ----------
+const CAT = {
+  cpu: [
+    { id: "9800x3d", nombre: "Ryzen 7 9800X3D", socket: "AM5", consumo: 162, indice: 100 },
+    { id: "7800x3d", nombre: "Ryzen 7 7800X3D", socket: "AM5", consumo: 162, indice: 90 },
+    { id: "9700x", nombre: "Ryzen 7 9700X", socket: "AM5", consumo: 88, indice: 78 },
+    { id: "7600x", nombre: "Ryzen 5 7600X", socket: "AM5", consumo: 142, indice: 72 },
+    { id: "5700x3d", nombre: "Ryzen 7 5700X3D", socket: "AM4", consumo: 142, indice: 72 },
+    { id: "5600x", nombre: "Ryzen 5 5600X", socket: "AM4", consumo: 88, indice: 60 },
+    { id: "14700k", nombre: "Core i7-14700K", socket: "LGA1700", consumo: 253, indice: 82 },
+    { id: "14600k", nombre: "Core i5-14600K", socket: "LGA1700", consumo: 181, indice: 78 },
+    { id: "12400f", nombre: "Core i5-12400F", socket: "LGA1700", consumo: 117, indice: 58 },
+    { id: "265k", nombre: "Core Ultra 7 265K", socket: "LGA1851", consumo: 250, indice: 78 },
+  ],
+  mobo: [
+    { id: "b650", nombre: "B650 (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX" },
+    { id: "x870sl", nombre: "ASRock X870 Steel Legend WiFi (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX", color: "#2b2b2e", disipa: "#e9e9e9" },
+    { id: "b650m", nombre: "B650M (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX" },
+    { id: "a620m", nombre: "A620M (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX" },
+    { id: "b550", nombre: "B550 (ATX)", socket: "AM4", ram: "DDR4", formato: "ATX" },
+    { id: "b760", nombre: "B760 DDR5 (ATX)", socket: "LGA1700", ram: "DDR5", formato: "ATX" },
+    { id: "b760m4", nombre: "B760M DDR4 (mATX)", socket: "LGA1700", ram: "DDR4", formato: "mATX" },
+    { id: "z890", nombre: "Z890 (ATX)", socket: "LGA1851", ram: "DDR5", formato: "ATX" },
+  ],
+  ram: [
+    { id: "d5-32", nombre: "32 GB DDR5-6000 (2×16)", tipo: "DDR5", gb: 32, canales: 2 },
+    { id: "klevv-32w", nombre: "KLEVV Bolt V White 32 GB DDR5-6000 CL30 (2×16)", tipo: "DDR5", gb: 32, canales: 2, color: "#f4f4f4" },
+    { id: "d5-64", nombre: "64 GB DDR5-6000 (2×32)", tipo: "DDR5", gb: 64, canales: 2 },
+    { id: "d5-16", nombre: "16 GB DDR5-6000 (2×8)", tipo: "DDR5", gb: 16, canales: 2 },
+    { id: "d5-16x1", nombre: "16 GB DDR5-5600 (1×16)", tipo: "DDR5", gb: 16, canales: 1 },
+    { id: "d4-32", nombre: "32 GB DDR4-3600 (2×16)", tipo: "DDR4", gb: 32, canales: 2 },
+    { id: "d4-16", nombre: "16 GB DDR4-3200 (2×8)", tipo: "DDR4", gb: 16, canales: 2 },
+  ],
+  gpu: [
+    { id: "rx9070", nombre: "ASRock RX 9070 Challenger 16GB", corto: "RX 9070", consumo: 220, largo: 269, fps_1440: 104.0, fps_4k: 57.7, rt_1440: 47.6, rt_4k: 25.8 },
+    { id: "rx9070xt", nombre: "ASUS Prime RX 9070 XT 16GB OC", corto: "RX 9070 XT", consumo: 304, largo: 313, fps_1440: 116.5, fps_4k: 65.8, rt_1440: 55.5, rt_4k: 30.1 },
+    { id: "rtx5070", nombre: "ASUS TUF RTX 5070 12GB OC", corto: "RTX 5070", consumo: 250, largo: 300, fps_1440: 96.4, fps_4k: 54.3, rt_1440: 51.5, rt_4k: 22.7 },
+    { id: "rtx5070ti", nombre: "MSI RTX 5070 Ti 16GB Shadow 3X OC", corto: "RTX 5070 Ti", consumo: 300, largo: 307, fps_1440: 116.8, fps_4k: 68.6, rt_1440: 66.2, rt_4k: 36.7 },
+    { id: "rtx5080", nombre: "MSI RTX 5080 16GB Shadow 3X OC", corto: "RTX 5080", consumo: 360, largo: 338, fps_1440: 128.3, fps_4k: 77.4, rt_1440: 74.0, rt_4k: 42.1 },
+  ],
+  fuente: [550, 650, 750, 850, 1000].map(w => ({ id: "f" + w, nombre: `${w} W 80+ Gold`, watts: w }))
+    .concat({ id: "rm1000e", nombre: "Corsair RM1000e 1000 W 80+ Gold", watts: 1000 }),
+  cooler: [
+    { id: "generico", nombre: "Disipador de torre genérico", torres: 1 },
+    { id: "frozn-a620w", nombre: "ID-Cooling FROZN A620 ARGB White (doble torre)", torres: 2, color: "#f2f2f2" },
+  ],
+  ssd: [
+    { id: "nvme-1tb", nombre: "SSD M.2 NVMe 1 TB" },
+    { id: "nv3-500", nombre: "Kingston NV3 500 GB (M.2 NVMe)" },
+  ],
+  gabinete: [
+    { id: "frame4000d", nombre: "Corsair FRAME 4000D RS ARGB White (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#f2f2f2" },
+    { id: "mid", nombre: "Mid tower ATX (placas hasta 360 mm)", formatos: ["ATX", "mATX"], gpuMax: 360 },
+    { id: "midc", nombre: "Mid tower compacto (placas hasta 320 mm)", formatos: ["ATX", "mATX"], gpuMax: 320 },
+    { id: "mini", nombre: "Mini tower mATX (placas hasta 290 mm)", formatos: ["mATX"], gpuMax: 290 },
+  ],
+};
+const SLOTS = [["cpu", "Procesador"], ["cooler", "Cooler"], ["mobo", "Motherboard"], ["ram", "Memoria RAM"], ["gpu", "Placa de video"], ["ssd", "SSD"], ["fuente", "Fuente"], ["gabinete", "Gabinete"]];
+// Tu PC real, armada por Compra Gamer.
+const PIEZAS_MI_PC = { cpu: "7800x3d", cooler: "frozn-a620w", mobo: "x870sl", ram: "klevv-32w", gpu: "rx9070xt", ssd: "nv3-500", fuente: "rm1000e", gabinete: "frame4000d", tienda: "Compra Gamer (armada por ellos)" };
+
+// Precios por transferencia en Compra Gamer al 13/12/2026. Mother, RAM, fuente y gabinete de estos ejemplos son supuestos.
+const EJEMPLOS = [
+  { nombre: "Un poco más barata", gpu: "rx9070", cpu: "7800x3d", precio: 4440922, fuente: "f650" },
+  { nombre: "Alternativa NVIDIA", gpu: "rtx5070", cpu: "7800x3d", precio: 4916272, fuente: "f750" },
+  { nombre: "Mi PC", precio: 4850272, mia: true, ...PIEZAS_MI_PC },
+  { nombre: "Un poco más cara", gpu: "rtx5070ti", cpu: "7800x3d", precio: 5530572, fuente: "f750" },
+  { nombre: "Bastante más cara", gpu: "rtx5080", cpu: "9800x3d", precio: 6489490, fuente: "f850" },
+].map(e => ({ tienda: "Compra Gamer", link: "", mobo: "b650", ram: "d5-32", gabinete: "mid", cooler: "generico", ssd: "nvme-1tb", ...e }));
+
+// Mediciones de las dos placas en la misma prueba. Sin "ti": la fuente solo publicó la diferencia en % (campo dif).
+// Se dejaron afuera las calculadoras de FPS (dropreference, checkfps, howmanyfps…): son estimaciones, no mediciones.
+const F = {
+  flowup: ["FlowUp 2026", "https://www.flowup.shop/en_GB/blog/choisir-ma-configuration-7/resident-evil-requiem-pc-requirements-which-pc-to-choose-387"],
+  techspot: ["TechSpot (52 juegos)", "https://www.techspot.com/review/3130-geforce-rtx-5070-ti-vs-radeon-rx-9070-xt/"],
+  nbcRE: ["Notebookcheck*", "https://www.notebookcheck.net/Resident-Evil-Requiem-blows-us-away-in-our-benchmark-test.1241698.0.html"],
+  nbcFH: ["Notebookcheck", "https://www.notebookcheck.net/Forza-Horizon-6-benchmark-test-Stunning-visuals-between-surprisingly-scalable-and-brutally-demanding.1296755.0.html"],
+  techspotFH: ["TechSpot", "https://www.techspot.com/article/3128-forza-horizon-6-benchmark/"],
+  bfgCP: ["Benchmarks for Gamers", "https://benchmarksforgamers.com/game/cyberpunk-2077"],
+  techspotCP: ["TechSpot", "https://www.techspot.com/review/2961-amd-radeon-9070-xt/"],
+  pcenth: ["The PC Enthusiast", "https://thepcenthusiast.com/rx-9070-xt-vs-rtx-5070-ti-gpu-comparison/"],
+  wccf: ["Wccftech", "https://wccftech.com/phantom-blade-zero-pc-performance-benchmarks/"],
+  gamegpu: ["GameGPU", "https://en.gamegpu.com/news/igry/rx-9070-xt-pochti-dognala-rtx-5070-ti-s-56-fps-v-phantom-blade-zero-s-trassirovkoj-puti-v-1080r"],
+};
+const mediciones = [
+  { juego: "Resident Evil Requiem", ajuste: "1440p, nativo", rt: false, rx: 156, ti: 142, f: "flowup" },
+  { juego: "Resident Evil Requiem", ajuste: "4K, nativo", rt: false, rx: 85, ti: 82, f: "flowup" },
+  { juego: "Resident Evil Requiem", ajuste: "1440p y 4K, calidad media", rt: false, dif: 11, f: "techspot" },
+  { juego: "Resident Evil Requiem", ajuste: "1440p, RT alto, nativo", rt: true, rx: 77, ti: 70, f: "flowup" },
+  { juego: "Resident Evil Requiem", ajuste: "1440p, máximo + RT alto, nativo", rt: true, rx: 61.7, ti: 71.9, f: "nbcRE" },
+  { juego: "Resident Evil Requiem", ajuste: "4K, máximo + RT alto, nativo", rt: true, rx: 32, ti: 38.8, f: "nbcRE" },
+  { juego: "Forza Horizon 6", ajuste: "1080p, Extreme, nativo", rt: false, rx: 142, ti: 163, f: "nbcFH" },
+  { juego: "Forza Horizon 6", ajuste: "1440p, Extreme + RT, nativo", rt: true, rx: 64, ti: 72, f: "nbcFH" },
+  { juego: "Forza Horizon 6", ajuste: "4K, Extreme + RT, nativo", rt: true, rx: 38, ti: 42, f: "nbcFH" },
+  { juego: "Forza Horizon 6", ajuste: "1440p, Extreme + RT, nativo", rt: true, dif: -3.8, f: "techspotFH" },
+  { juego: "Cyberpunk 2077", ajuste: "1440p, Ultra", rt: false, rx: 122.9, ti: 126.4, f: "bfgCP" },
+  { juego: "Cyberpunk 2077", ajuste: "1440p, Ultra", rt: false, rx: 125, ti: 125, f: "techspotCP" },
+  { juego: "Cyberpunk 2077", ajuste: "1440p, RT Ultra, reescalado Calidad", rt: true, rx: 67.4, ti: 74.0, f: "bfgCP" },
+  { juego: "Cyberpunk 2077", ajuste: "1440p, RT Ultra, reescalado", rt: true, rx: 68, dif: -8, f: "techspotCP" },
+  { juego: "Cyberpunk 2077", ajuste: "1440p, RT", rt: true, rx: 85, ti: 90, f: "pcenth" },
+  { juego: "Phantom Blade Zero", ajuste: "1440p, Ultra, nativo", rt: false, rx: 57, ti: 62, f: "wccf" },
+  { juego: "Phantom Blade Zero", ajuste: "4K, Ultra, nativo", rt: false, rx: 31, ti: 34, f: "wccf" },
+  { juego: "Phantom Blade Zero", ajuste: "1080p, path tracing", rt: true, rx: 56, ti: 61, f: "gamegpu" },
+];
+const difDe = m => m.ti ? (m.rx / m.ti - 1) * 100 : m.dif;
+
+const requisitos = [
+  { juego: "Resident Evil Requiem", app: 3764200,
+    min: ["Core i5-8500 / Ryzen 5 3500", "GTX 1660 6GB / RX 5500 XT 8GB", "16 GB", "SSD"],
+    rec: ["Core i7-8700 / Ryzen 5 5500", "RTX 2060 Super / RX 6600", "16 GB", "SSD"],
+    nota: "Recomendado apunta a 1080p/60 con reescalado (720p interno). Pide Windows 11." },
+  { juego: "Forza Horizon 6", app: 2483190,
+    min: ["Core i5-8400 / Ryzen 5 1600", "GTX 1650 / RX 6500 XT / Arc A380", "16 GB", "167 GB SSD"],
+    rec: ["Core i5-12400F / Ryzen 5 5600X", "RTX 3060 Ti / RX 6700 XT / Arc A580", "16 GB", "167 GB SSD"] },
+  { juego: "Cyberpunk 2077", app: 1091500,
+    min: ["Core i7-6700 / Ryzen 5 1600", "GTX 1060 6GB / RX 580 8GB / Arc A380", "12 GB", "70 GB SSD"],
+    rec: ["Core i7-12700 / Ryzen 7 7800X3D", "RTX 2060 Super / RX 5700 XT / Arc A770", "16 GB", "70 GB SSD"] },
+  { juego: "Phantom Blade Zero", app: 4115450,
+    min: ["Core i7-8700K / Ryzen 5 3600", "GTX 1660 6GB / RX 5500 XT 8GB", "16 GB", "145 GB SSD"],
+    rec: ["Core i5-10600K / Ryzen 5 5600X", "RTX 3060 Ti / RX 6700 XT", "16 GB", "145 GB SSD"],
+    nota: "Recomendado apunta a 1440p/60 con reescalado." },
+  { juego: "007 First Light", app: 3768760,
+    min: ["Core i5-9500 / Ryzen 5 3500", "GTX 1660 / RX 5700", "16 GB", "80 GB SSD"],
+    rec: ["Core i5-13500 / Ryzen 5 7600", "RTX 3060 Ti / RX 6700 XT", "16 GB", "80 GB SSD"] },
+  { juego: "Subnautica 2", app: 1962700,
+    min: ["Core i5-8400 / Ryzen 5 2600", "GTX 1660 6GB / RX 5500 XT", "12 GB", "50 GB"],
+    rec: ["Core i7-13700 / Ryzen 7 7700X", "RTX 3070 / RX 6700 XT", "16 GB", "50 GB"],
+    nota: "Acceso anticipado." },
+];
+
+// ---------- Lógica ----------
+const pieza = (slot, id) => CAT[slot].find(c => c.id === id) || CAT[slot][0];
+const piezas = b => Object.fromEntries(SLOTS.map(([s]) => [s, pieza(s, b[s])]));
+const consumoTotal = p => p.cpu.consumo + p.gpu.consumo + 75; // 75 W: mother, RAM, discos, ventiladores
+
+function compatibilidad(p) {
+  const r = [];
+  const chk = (cond, okTxt, malTxt, nivelMal = "error") => r.push(cond ? { nivel: "ok", txt: okTxt } : { nivel: nivelMal, txt: malTxt });
+  chk(p.cpu.socket === p.mobo.socket, `Procesador y mother usan ${p.cpu.socket}.`,
+    `El ${p.cpu.nombre} es ${p.cpu.socket} y la mother es ${p.mobo.socket}: no entra.`);
+  chk(p.ram.tipo === p.mobo.ram, `La mother acepta ${p.ram.tipo}.`,
+    `La mother usa ${p.mobo.ram} y la memoria es ${p.ram.tipo}: no entra.`);
+  chk(p.gabinete.formatos.includes(p.mobo.formato), `La mother ${p.mobo.formato} entra en el gabinete.`,
+    `La mother ${p.mobo.formato} no entra en un gabinete ${p.gabinete.formatos.join("/")}.`);
+  chk(p.gpu.largo <= p.gabinete.gpuMax, `La placa (${p.gpu.largo} mm) entra en el gabinete (hasta ${p.gabinete.gpuMax} mm).`,
+    `La placa mide ${p.gpu.largo} mm y el gabinete acepta hasta ${p.gabinete.gpuMax} mm.`);
+  const w = consumoTotal(p), recomendada = Math.ceil(w * 1.3 / 50) * 50;
+  if (p.fuente.watts < w) r.push({ nivel: "error", txt: `La fuente de ${p.fuente.watts} W no alcanza: el equipo puede pedir ~${w} W.` });
+  else if (p.fuente.watts < recomendada) r.push({ nivel: "warn", txt: `La fuente de ${p.fuente.watts} W anda justa (~${w} W de consumo). Recomendado: ${recomendada} W o más.` });
+  else r.push({ nivel: "ok", txt: `La fuente de ${p.fuente.watts} W sobra para ~${w} W de consumo.` });
+  if (p.ram.canales === 1) r.push({ nivel: "warn", txt: "Un solo módulo de RAM (single channel): le saca rendimiento al procesador." });
+  if (p.ram.gb < 32) r.push({ nivel: "warn", txt: `${p.ram.gb} GB alcanzan justo para juegos nuevos; 32 GB es lo cómodo.` });
+  return r;
+}
+
+function rendimiento(p, modo, res) {
+  const gpu = p.gpu[`${modo}_${res}`];
+  // shortcut: el techo del procesador es un índice relativo aproximado, no medido; reemplazalo con datos reales si los conseguís.
+  const cpu = 200 * p.cpu.indice / 100 * (modo === "rt" ? 0.75 : 1) * (p.ram.canales === 1 ? 0.85 : 1) * (p.ram.tipo === "DDR4" ? 0.95 : 1);
+  return { gpu, cpu, fps: Math.min(gpu, cpu), cuello: cpu < gpu ? "cpu" : "gpu" };
+}
+
+// Autochequeo de la lógica (mirá la consola si algo falla)
+(() => {
+  const p = piezas({ cpu: "5600x", mobo: "b650", ram: "d5-32", gpu: "rtx5080", fuente: "f550", gabinete: "mini" });
+  const c = compatibilidad(p);
+  console.assert(c.filter(x => x.nivel === "error").length === 3, "compatibilidad: esperaba 3 errores (socket, formato, largo)", c);
+  console.assert(rendimiento(p, "fps", "1440").cuello === "cpu", "5600X + 5080 a 1440p debería frenar por procesador");
+  console.assert(rendimiento(piezas(EJEMPLOS[2]), "fps", "4k").cuello === "gpu", "7800X3D + 9070 XT a 4K debería frenar por placa");
+})();
+
+// ---------- Estado ----------
+const CLAVE = "armados-pc-v1";
+let estado;
+try { estado = JSON.parse(localStorage.getItem(CLAVE)); } catch { estado = null; }
+if (!estado || !Array.isArray(estado.armados) || !estado.armados.length) estado = { armados: structuredClone(EJEMPLOS), sel: 2 };
+estado.sel = Math.min(Math.max(0, estado.sel | 0), estado.armados.length - 1);
+// Guardados de antes de "Mis PCs": marcar la PC de Compra Gamer como tuya una sola vez.
+if (!estado.conMias) { estado.armados.forEach(a => { if (a.nombre === "Mi PC") a.mia = true; }); estado.conMias = true; }
+// Guardados con las piezas supuestas: pasar "Mi PC" a la lista real de Compra Gamer una sola vez.
+if (!estado.conPiezasReales) { estado.armados.forEach(a => { if (a.mia && a.nombre === "Mi PC") Object.assign(a, PIEZAS_MI_PC); }); estado.conPiezasReales = true; }
+const abiertas = new Set(estado.armados.flatMap((a, i) => a.mia ? [i] : []).slice(0, 1)); // la primera arranca abierta
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch {} };
+const actual = () => estado.armados[estado.sel];
+
+const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+const num = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
+const pct = v => (v > 0 ? "+" : "") + num.format(v) + " %";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const linkSeguro = u => /^https?:\/\//i.test(u || "") ? u : ""; // solo http(s): nada de javascript:
+const modoRes = () => [document.querySelector('input[name="modo"]:checked').value, document.querySelector('input[name="res"]:checked').value];
+
+// ---------- Render ----------
+function renderTabs() {
+  document.getElementById("tabs").innerHTML = estado.armados.map((a, i) =>
+    `<button data-tab="${i}" aria-pressed="${i === estado.sel}">${esc(a.nombre || "Sin nombre")}</button>`).join("") +
+    `<button data-accion="nuevo">+ Nuevo</button>`;
+}
+
+function renderForm() {
+  const b = actual(), link = linkSeguro(b.link);
+  document.getElementById("form").innerHTML = `
+    <label>Nombre<input data-campo="nombre" value="${esc(b.nombre)}"></label>
+    <label>Tienda<input data-campo="tienda" value="${esc(b.tienda)}" placeholder="Compra Gamer, Mexx, Venex…"></label>
+    <label>Link de la publicación<input data-campo="link" type="url" value="${esc(b.link)}" placeholder="https://…"></label>
+    <label>Precio total (pesos)<input data-campo="precio" type="number" min="0" step="1" inputmode="numeric" value="${b.precio || ""}"></label>
+    <div class="fila">
+      ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver en la tienda ↗</a>` : ""}
+      <button data-accion="mia">${b.mia ? "Sacar de Mis PCs" : "Guardar en Mis PCs"}</button>
+      <button data-accion="duplicar">Duplicar</button>
+      <button data-accion="borrar"${estado.armados.length < 2 ? " disabled" : ""}>Borrar</button>
+    </div>`;
+  document.getElementById("componentes").innerHTML = `<p class="muted" style="margin:0">Editando: <b>${esc(b.nombre || "Sin nombre")}</b></p>` +
+    SLOTS.map(([s, etiqueta]) => `<label>${etiqueta}<select data-campo="${s}">${CAT[s].map(c =>
+      `<option value="${c.id}"${c.id === pieza(s, b[s]).id ? " selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>`).join("");
+}
+
+const compatHTML = c => c.map(x => `<li class="${x.nivel}">${esc(x.txt)}</li>`).join("");
+
+function cuelloHTML(p, modo, res) {
+  const r = rendimiento(p, modo, res);
+  const errores = compatibilidad(p).filter(c => c.nivel === "error").length;
+  const etiquetaModo = `${res === "4k" ? "4K" : "1440p"} ${modo === "rt" ? "con" : "sin"} ray tracing`;
+  return (errores ? `<p class="bad"><b>Ojo:</b> hay ${errores} incompatibilidad${errores > 1 ? "es" : ""}, así como está no arma.</p>` : "") +
+    (r.cuello === "cpu"
+      ? `<b>El procesador.</b> A ${etiquetaModo}, la ${esc(p.gpu.corto)} podría dar ${num.format(r.gpu)} FPS, pero el ${esc(p.cpu.nombre)} frena cerca de ${num.format(r.cpu)}. Te conviene un procesador más rápido antes que una placa mejor.`
+      : `<b>La placa de video.</b> A ${etiquetaModo}, el ${esc(p.cpu.nombre)} banca hasta ~${num.format(r.cpu)} FPS y la ${esc(p.gpu.corto)} llega a ${num.format(r.gpu)}. Es lo normal en una PC gamer: para más FPS, mejor placa.`);
+}
+
+const fpsHTML = p => [["fps", "1440"], ["fps", "4k"], ["rt", "1440"], ["rt", "4k"]].map(([m, rs]) => {
+  const x = rendimiento(p, m, rs);
+  return `<div><small>${rs === "4k" ? "4K" : "1440p"} ${m === "rt" ? "con RT" : "sin RT"}</small><b>${num.format(x.fps)}</b><small>frena: ${x.cuello === "cpu" ? "procesador" : "placa"}</small></div>`;
+}).join("");
+
+// Diferencia promedio de la placa contra su rival directa, sacada de las mediciones de juegos.
+function juegosHTML(p) {
+  const rival = { rx9070xt: "RTX 5070 Ti", rtx5070ti: "RX 9070 XT" }[p.gpu.id];
+  if (!rival) return `<p class="muted">Todavía no hay mediciones de juegos para la ${esc(p.gpu.corto)}.</p>`;
+  const signo = d => p.gpu.id === "rx9070xt" ? d : (100 / (100 + d) - 1) * 100; // invierte la comparación para la 5070 Ti
+  return `<ul class="chequeos">` + [...new Set(mediciones.map(m => m.juego))].map(j => {
+    const prom = rt => { const xs = mediciones.filter(m => m.juego === j && m.rt === rt).map(m => signo(difDe(m))); return xs.length ? celdaPct(promedio(xs)) : "—"; };
+    return `<li>${j}: sin RT ${prom(false)} · con RT ${prom(true)}</li>`;
+  }).join("") + `</ul><p class="muted">Contra la ${rival}. Positivo: tu placa va más rápido.</p>`;
+}
+
+function fichaHTML(a, i) {
+  const p = piezas(a), [modo, res] = modoRes(), w = consumoTotal(p), link = linkSeguro(a.link);
+  const ranking = estado.armados.filter(o => o.precio > 0)
+    .map(o => o.precio / rendimiento(piezas(o), "fps", "1440").fps).sort((x, y) => x - y);
+  const miPesoFps = a.precio ? a.precio / rendimiento(p, "fps", "1440").fps : null;
+  const fila = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  return `<div class="ficha">
+    <p>${esc(a.tienda || "Sin tienda")}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver publicación ↗</a>` : ""}
+      ${a.precio ? ` · <b>${pesos.format(a.precio)}</b>` : ""}</p>
+    <h3>Componentes</h3>
+    <table>
+      ${fila("Procesador", `${esc(p.cpu.nombre)} · ${p.cpu.socket} · hasta ~${p.cpu.consumo} W`)}
+      ${fila("Cooler", esc(p.cooler.nombre))}
+      ${fila("Motherboard", `${esc(p.mobo.nombre)} · ${p.mobo.socket} · ${p.mobo.ram}`)}
+      ${fila("Memoria RAM", esc(p.ram.nombre))}
+      ${fila("Placa de video", `${esc(p.gpu.nombre)} · ${p.gpu.consumo} W · ${p.gpu.largo} mm`)}
+      ${fila("SSD", esc(p.ssd.nombre))}
+      ${fila("Fuente", `${esc(p.fuente.nombre)} (consumo estimado ~${w} W)`)}
+      ${fila("Gabinete", esc(p.gabinete.nombre))}
+    </table>
+    <h3>Cuello de botella</h3><div class="cuello">${cuelloHTML(p, modo, res)}</div>
+    <h3>FPS estimados</h3><div class="fps">${fpsHTML(p)}</div>
+    <h3>Precio por rendimiento</h3>
+    <p>${miPesoFps ? `${pesos.format(Math.round(miPesoFps))} por FPS a 1440p sin RT: puesto ${ranking.indexOf(miPesoFps) + 1} de ${ranking.length} entre tus armados (1 = el que más rinde por peso).` : "Cargale el precio para compararla."}</p>
+    <h3>En juegos recientes</h3>${juegosHTML(p)}
+    <h3>Compatibilidad</h3><ul class="chequeos">${compatHTML(compatibilidad(p))}</ul>
+    <div class="fila"><button data-editar="${i}">Editar esta PC</button></div>
+  </div>`;
+}
+
+function renderMias() {
+  const mias = estado.armados.flatMap((a, i) => a.mia ? [[a, i]] : []);
+  document.getElementById("mias").innerHTML = mias.length ? mias.map(([a, i]) => {
+    const p = piezas(a), err = compatibilidad(p).some(c => c.nivel === "error");
+    return `<details data-i="${i}"${abiertas.has(i) ? " open" : ""}><summary><b>${esc(a.nombre || "Sin nombre")}</b>
+      <span class="muted">${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)}${a.precio ? " · " + pesos.format(a.precio) : ""}</span>
+      <span class="${err ? "bad" : "good"}">${err ? "✗ No arma" : "✓ Compatible"}</span></summary>${fichaHTML(a, i)}</details>`;
+  }).join("") : `<p class="muted">Todavía no guardaste ninguna. Elegí un armado y tocá "Guardar en Mis PCs".</p>`;
+}
+
+function renderResultados() {
+  renderTabs();
+  const p = piezas(actual()), [modo, res] = modoRes();
+  document.getElementById("compat").innerHTML = compatHTML(compatibilidad(p));
+  document.getElementById("cuello").innerHTML = cuelloHTML(p, modo, res);
+  document.getElementById("fps").innerHTML = fpsHTML(p);
+  renderMias();
+  renderTabla(modo, res);
+  dibujar(modo, res);
+  window.actualizar3D?.();
+}
+
+function renderTabla(modo, res) {
+  const filas = estado.armados.map((a, i) => {
+    const p = piezas(a), r = rendimiento(p, modo, res);
+    const err = compatibilidad(p).some(c => c.nivel === "error");
+    return `<tr class="${i === estado.sel ? "sel" : ""}">
+      <td>${esc(a.nombre)}<span class="sub">${esc(a.tienda)} · ${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)}</span></td>
+      <td>${a.precio ? pesos.format(a.precio) : "—"}</td>
+      <td>${num.format(r.fps)}</td>
+      <td>${a.precio ? pesos.format(Math.round(a.precio / r.fps)) : "—"}</td>
+      <td class="l">${r.cuello === "cpu" ? "Procesador" : "Placa de video"}</td>
+      <td class="l ${err ? "bad" : "good"}">${err ? "✗ No arma" : "✓ Compatible"}</td></tr>`;
+  }).join("");
+  document.getElementById("tabla-armados").innerHTML =
+    `<thead><tr><th>Armado</th><th>Precio</th><th>FPS</th><th>Pesos por FPS</th><th class="l">Cuello</th><th class="l">Compatibilidad</th></tr></thead><tbody>${filas}</tbody>`;
+}
+
+function dibujar(modo, res) {
+  const cont = document.getElementById("chart");
+  if (!window.d3) { cont.innerHTML = '<p class="muted">No se pudo cargar el gráfico (sin conexión al CDN de D3). Los datos están en la tabla.</p>'; return; }
+  const datos = estado.armados.map((a, i) => ({ a, i, fps: rendimiento(piezas(a), modo, res).fps }))
+    .filter(d => d.a.precio > 0).sort((x, y) => x.a.precio - y.a.precio);
+  if (!datos.length) { cont.innerHTML = '<p class="muted">Cargá el precio de algún armado para verlo acá.</p>'; return; }
+
+  const w = Math.max(320, cont.clientWidth), h = w < 560 ? 300 : 380;
+  const m = { top: 24, right: 20, bottom: 44, left: 48 };
+  const [pmin, pmax] = d3.extent(datos, d => d.a.precio);
+  const x = d3.scaleLinear().domain([pmin * 0.96, pmax * 1.02 + 1]).range([m.left, w - m.right]);
+  const y = d3.scaleLinear().domain([0, d3.max(datos, d => d.fps) * 1.15]).nice().range([h - m.bottom, m.top]);
+
+  cont.innerHTML = "";
+  const svg = d3.select(cont).append("svg").attr("viewBox", `0 0 ${w} ${h}`).attr("role", "img")
+    .attr("aria-label", "Gráfico de precio contra FPS de cada armado. Los mismos datos están en la tabla de abajo.");
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.bottom})`)
+    .call(d3.axisBottom(x).ticks(w < 560 ? 3 : 5).tickFormat(v => "$" + num.format(v / 1e6) + " M"));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y).ticks(5));
+  svg.append("text").attr("x", w - m.right).attr("y", h - 8).attr("text-anchor", "end").style("fill", "var(--muted)").text("Precio (millones de pesos)");
+  svg.append("text").attr("x", m.left).attr("y", 12).style("fill", "var(--muted)").text("FPS estimados");
+
+  const g = svg.append("g").selectAll("g").data(datos).join("g")
+    .attr("transform", d => `translate(${x(d.a.precio)},${y(d.fps)})`).style("cursor", "pointer")
+    .on("click", (_, d) => { estado.sel = d.i; guardar(); renderForm(); renderResultados(); });
+  g.append("circle").attr("r", d => d.i === estado.sel ? 9 : 7)
+    .style("fill", d => d.i === estado.sel ? "var(--accent)" : "var(--dot)")
+    .append("title").text(d => `${d.a.nombre}: ${pesos.format(d.a.precio)}, ${num.format(d.fps)} FPS`);
+  g.append("text")
+    // etiqueta abajo si hay otro punto cerca y más arriba, para que no se pisen
+    .attr("y", d => datos.some(o => o !== d && Math.abs(x(o.a.precio) - x(d.a.precio)) < 90 && o.fps > d.fps) ? 22 : -14)
+    .attr("text-anchor", d => x(d.a.precio) > w * 0.85 ? "end" : x(d.a.precio) < w * 0.15 ? "start" : "middle")
+    .style("font-weight", d => d.i === estado.sel ? 700 : 400)
+    .text(d => d.a.nombre);
+}
+
+// ---------- Eventos ----------
+document.addEventListener("input", e => {
+  const c = e.target.dataset.campo; if (!c) return;
+  actual()[c] = c === "precio" ? Math.max(0, Number(e.target.value) || 0) : e.target.value;
+  guardar(); renderResultados();
+});
+document.addEventListener("change", e => { if (["link", "nombre"].includes(e.target.dataset.campo)) renderForm(); });
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.tab) estado.sel = +t.dataset.tab;
+  else if (t.dataset.editar) { estado.sel = +t.dataset.editar; setTimeout(() => document.getElementById("tabs").scrollIntoView({ behavior: "smooth" })); }
+  else if (t.dataset.accion === "mia") { actual().mia = !actual().mia; if (actual().mia) abiertas.add(estado.sel); }
+  else if (t.dataset.accion === "nuevo") { estado.armados.push({ ...structuredClone(actual()), nombre: "Armado nuevo", tienda: "", link: "", precio: 0 }); estado.sel = estado.armados.length - 1; }
+  else if (t.dataset.accion === "duplicar") { estado.armados.push({ ...structuredClone(actual()), nombre: actual().nombre + " (copia)" }); estado.sel = estado.armados.length - 1; }
+  else if (t.dataset.accion === "borrar") {
+    if (estado.armados.length < 2 || !confirm(`¿Borrar "${actual().nombre}"?`)) return;
+    estado.armados.splice(estado.sel, 1); estado.sel = Math.max(0, estado.sel - 1); abiertas.clear(); // los índices se corren
+  } else return;
+  guardar(); renderForm(); renderResultados();
+});
+// "toggle" no burbujea: se escucha en captura para recordar qué fichas quedaron abiertas entre redibujos.
+document.addEventListener("toggle", e => { const i = e.target.dataset?.i; if (i != null) e.target.open ? abiertas.add(+i) : abiertas.delete(+i); }, true);
+// Abrir una de Mis PCs (click del usuario) la muestra en el 3D y en el editor.
+document.getElementById("mias").addEventListener("click", e => {
+  const d = e.target.closest("summary")?.parentElement;
+  if (!d || estado.sel === +d.dataset.i) return; // tocar la que ya se muestra solo la abre/cierra
+  e.preventDefault(); // se redibuja la lista ya abierta
+  estado.sel = +d.dataset.i;
+  abiertas.add(estado.sel);
+  guardar(); renderForm(); renderResultados();
+});
+document.querySelectorAll("input[type=radio]").forEach(el => el.addEventListener("change", renderResultados));
+let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => dibujar(...modoRes()), 150); });
+
+const promedio = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+const celdaPct = v => v == null ? "—" : `<span class="${v >= 0 ? "good" : "bad"}">${pct(v)}</span>`;
+document.getElementById("tabla-juegos").innerHTML =
+  `<thead><tr><th>Ajuste</th><th>RX 9070 XT</th><th>RTX 5070 Ti</th><th>9070 XT vs. 5070 Ti</th><th class="l">Fuente</th></tr></thead>` +
+  [...new Set(mediciones.map(m => m.juego))].map(juego => {
+    const ms = mediciones.filter(m => m.juego === juego);
+    const prom = rt => { const xs = ms.filter(m => m.rt === rt).map(difDe); return xs.length ? `${celdaPct(promedio(xs))} (${xs.length} medición${xs.length > 1 ? "es" : ""})` : "—"; };
+    return `<tbody><tr class="sel"><td colspan="5">${juego}<span class="sub">Promedio sin RT: ${prom(false)} · con RT: ${prom(true)}</span></td></tr>` +
+      ms.map(m => `<tr><td>${m.ajuste}${m.rt ? " · RT" : ""}</td><td>${m.rx ?? "—"}</td><td>${m.ti ?? "—"}</td><td>${celdaPct(difDe(m))}</td>
+        <td class="l"><a href="${F[m.f][1]}" target="_blank" rel="noopener noreferrer">${F[m.f][0]}</a></td></tr>`).join("") + "</tbody>";
+  }).join("");
+document.getElementById("tabla-juegos").insertAdjacentHTML("afterend",
+  '<p class="muted">* Notebookcheck en Resident Evil: promedio de su base de datos de varias PCs, no una sola corrida. TechSpot a veces publica solo la diferencia en %.</p>');
+
+const lista = xs => xs.map(esc).join("<br>");
+document.getElementById("tabla-requisitos").innerHTML =
+  `<thead><tr><th>Juego</th><th class="l">Mínimo<span class="sub">procesador · placa · RAM · disco</span></th><th class="l">Recomendado</th></tr></thead><tbody>` +
+  requisitos.map(r => `<tr><td><a href="https://store.steampowered.com/app/${r.app}/" target="_blank" rel="noopener noreferrer">${r.juego}</a>${r.nota ? `<span class="sub" style="white-space:normal;max-width:16em">${r.nota}</span>` : ""}</td>
+    <td class="l">${lista(r.min)}</td><td class="l">${lista(r.rec)}</td></tr>`).join("") + "</tbody>";
+
+renderForm();
+renderResultados();
+</script>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+// ---------- Modelo 3D (Three.js): estilo cel-shading en blanco y negro, ventiladores de un solo color ----------
+const visor = document.getElementById("visor3d");
+let THREE, OrbitControls, EffectComposer, RenderPass, OutlinePass, OutputPass;
+try {
+  THREE = await import("three");
+  ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
+  ({ EffectComposer } = await import("three/addons/postprocessing/EffectComposer.js"));
+  ({ RenderPass } = await import("three/addons/postprocessing/RenderPass.js"));
+  ({ OutlinePass } = await import("three/addons/postprocessing/OutlinePass.js"));
+  ({ OutputPass } = await import("three/addons/postprocessing/OutputPass.js"));} catch {
+  visor.innerHTML = '<p class="muted">No se pudo cargar el 3D (sin conexión al CDN de Three.js). El resto de la página funciona igual.</p>';
+}
+if (THREE) iniciar();
+
+function iniciar() {
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const oscuro = matchMedia("(prefers-color-scheme: dark)");
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  visor.innerHTML = "";
+  visor.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1000);
+  camera.position.set(75, 50, 85);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.minDistance = 30;
+  controls.maxDistance = 240;
+
+  // Contorno verde solo en la silueta exterior de la pieza elegida (postprocesado).
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const contorno = new OutlinePass(new THREE.Vector2(1, 1), scene, camera);
+  Object.assign(contorno, { edgeStrength: 6, edgeThickness: 1.2, edgeGlow: 0 });
+  contorno.visibleEdgeColor.set("#22c55e");
+  contorno.hiddenEdgeColor.set("#22c55e");
+  composer.addPass(contorno);
+  composer.addPass(new OutputPass());
+
+  // Luz de cielo + luz principal con sombras + relleno del otro lado: el sombreado define las piezas.
+  scene.add(new THREE.HemisphereLight("#ffffff", "#6b6b70", 1.6));
+  const sol = new THREE.DirectionalLight("#ffffff", 2.6);
+  sol.position.set(45, 90, 70);
+  sol.castShadow = true;
+  sol.shadow.mapSize.set(2048, 2048);
+  Object.assign(sol.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 300 });
+  sol.shadow.bias = -0.0005;
+  sol.target.position.set(15, 15, 0);
+  scene.add(sol, sol.target);
+  const relleno = new THREE.DirectionalLight("#ffffff", 0.7);
+  relleno.position.set(-60, 30, -40);
+  scene.add(relleno);
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.28 }));
+  piso.rotation.x = -Math.PI / 2;
+  piso.position.y = -1.2;
+  piso.receiveShadow = true;
+  scene.add(piso);
+
+  let grilla;
+  function tema() {
+    const d = oscuro.matches;
+    scene.background = new THREE.Color(d ? "#101012" : "#f1f1ee");
+    if (grilla) scene.remove(grilla);
+    grilla = new THREE.GridHelper(240, 48, d ? "#2c2c31" : "#d2d2ce", d ? "#2c2c31" : "#d2d2ce");
+    grilla.position.set(20, -1.21, 0);
+    scene.add(grilla);
+  }
+  tema();
+  oscuro.addEventListener("change", tema);
+
+  // Material mate sin contornos: las caras se distinguen por la luz y las sombras.
+  const mats = new Map();
+  const mat = c => mats.get(c) || mats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.05 })).get(c);
+  // Luz de los ventiladores: blanco por encima de 1 para que, tras el tone mapping del OutputPass, quede blanco puro
+  // y más brillante que el blanco iluminado del gabinete.
+  const acento = new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 8, 8) });
+
+  function caja(padre, w, h, d, color, x = 0, y = 0, z = 0) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+    m.castShadow = m.receiveShadow = true;
+    m.position.set(x, y, z);
+    padre.add(m);
+    return m;
+  }
+
+  const aspas = [];
+  // Ventilador de lado s, mirando a +z (rot lo orienta). Marco del color de la pieza, anillo del color de acento.
+  function ventilador(padre, s, x, y, z, rot = [0, 0, 0], marco = "#1c1c1f") {
+    const v = new THREE.Group();
+    v.position.set(x, y, z);
+    v.rotation.set(...rot);
+    const t = s * 0.08, e = s * 0.22;
+    caja(v, s, t, e, marco, 0, s / 2 - t / 2);
+    caja(v, s, t, e, marco, 0, -s / 2 + t / 2);
+    caja(v, t, s, e, marco, s / 2 - t / 2, 0);
+    caja(v, t, s, e, marco, -s / 2 + t / 2, 0);
+    const anillo = new THREE.Mesh(new THREE.TorusGeometry(s * 0.43, s * 0.045, 8, 40), acento);
+    anillo.position.z = e / 2;
+    v.add(anillo);
+    const giro = new THREE.Group();
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.14, s * 0.14, e * 0.9, 24), mat(marco));
+    hub.rotation.x = Math.PI / 2;
+    giro.add(hub);
+    const disco = new THREE.Mesh(new THREE.CircleGeometry(s * 0.06, 20), acento);
+    disco.position.z = e * 0.46;
+    giro.add(disco);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const aspa = caja(giro, s * 0.3, s * 0.12, 0.08, marco, Math.cos(a) * s * 0.26, Math.sin(a) * s * 0.26);
+      aspa.rotation.set(0.45, 0, a);
+    }
+    v.add(giro);
+    aspas.push(giro);
+    padre.add(v);
+    return v;
+  }
+
+  let modelo, partes = [], clave = "";
+  const etiquetas = document.createElement("div");
+  visor.appendChild(etiquetas);
+
+  // Cada parte se arma en su posición real y se "explota" sumando delta (y girando giro) según la separación.
+  function parte(centro, delta, texto, giro = [0, 0, 0]) {
+    const g = new THREE.Group();
+    g.position.copy(centro);
+    modelo.add(g);
+    const div = document.createElement("div");
+    div.className = "etq";
+    div.textContent = texto;
+    etiquetas.appendChild(div);
+    const p = { g, base: centro.clone(), delta: new THREE.Vector3(...delta), giro, div, alto: 0 };
+    partes.push(p);
+    return g;
+  }
+
+  function construir(p) {
+    if (modelo) {
+      scene.remove(modelo);
+      modelo.traverse(o => o.geometry?.dispose());
+    }
+    modelo = new THREE.Group();
+    scene.add(modelo);
+    partes = [];
+    aspas.length = 0;
+    etiquetas.innerHTML = "";
+
+    const atx = p.gabinete.formatos.includes("ATX");
+    const W = atx ? 22 : 20, H = atx ? 46 : 38, D = Math.min(p.gabinete.gpuMax / 10 + 8, 48);
+    const cg = p.gabinete.color || "#1b1b1d";
+
+    // Gabinete (fijo)
+    const gab = parte(new THREE.Vector3(0, H / 2, 0), [0, 0, 0], p.gabinete.nombre.replace(/ \(.*\)$/, ""));
+    caja(gab, W, 1, D, cg, 0, -H / 2 + 0.5);
+    caja(gab, W, 1, D, cg, 0, H / 2 - 0.5);
+    caja(gab, 1, H, D, cg, -W / 2 + 0.5);
+    caja(gab, W, H, 1, cg, 0, 0, -D / 2 + 0.5);
+    caja(gab, 1.5, H, 1.5, cg, W / 2 - 0.75, 0, D / 2 - 0.75);
+    caja(gab, 1.5, H, 1.5, cg, -W / 2 + 0.75, 0, D / 2 - 0.75);
+    caja(gab, W - 1, 10, D - 1.5, cg, 0, -H / 2 + 6, 0.25); // tapa de la fuente
+    for (const [fx, fz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) caja(gab, 3, 1.2, 3, "#111111", fx * (W / 2 - 2.5), -H / 2 - 0.6, fz * (D / 2 - 3));
+    ventilador(gab, 11, 0, H / 2 - 12, -D / 2 + 2.2, [0, Math.PI, 0], cg);
+
+    // Vidrio lateral: se corre y se desvanece al explotar
+    const vidrio = parte(new THREE.Vector3(W / 2 - 0.2, H / 2, 0), [6, 0, 0], "");
+    const gv = new THREE.BoxGeometry(0.3, H - 1, D - 1);
+    const mv = new THREE.Mesh(gv, new THREE.MeshStandardMaterial({ color: "#dfe6ea", roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }));
+    mv.raycast = () => {}; // el vidrio no se puede tocar: deja tocar lo que hay adentro
+    vidrio.add(mv);
+    partes.at(-1).vidrio = mv;
+
+    // Ventiladores frontales
+    const nf = atx ? 3 : 2;
+    const frente = parte(new THREE.Vector3(0, H / 2 + 4, D / 2 - 1.6), [0, 0, 12], `${nf} ventiladores frontales`);
+    for (let i = 0; i < nf; i++) ventilador(frente, 12, 0, (i - (nf - 1) / 2) * 12.6, 0, [0, 0, 0], cg);
+
+    // Motherboard
+    const mh = p.mobo.formato === "ATX" ? 30.5 : 24.4, md = 24.4;
+    const bx = -W / 2 + 1.2, yTop = H - 2.5;
+    const mc = new THREE.Vector3(bx, yTop - mh / 2, -D / 2 + 2 + md / 2);
+    const sy = mh / 2 - 7.5, sz = -md / 2 + 11; // zócalo, relativo a la mother
+    const pcb = p.mobo.color || "#232326", dis = p.mobo.disipa || "#bdbdbd";
+    const mo = parte(mc, [14, 0, 0], p.mobo.nombre.replace(/ \(.*\)$/, ""));
+    caja(mo, 0.25, mh, md, pcb);
+    caja(mo, 1.8, 2.5, 8, dis, 1, sy + 5.5, sz);
+    caja(mo, 1.8, 8, 2.5, dis, 1, sy, sz - 5.5);
+    caja(mo, 2.5, 9, 3, dis, 1.3, mh / 2 - 5, -md / 2 + 1.5);
+    caja(mo, 0.5, 4.6, 4.6, "#bdbdbd", 0.35, sy, sz);
+    for (let i = 0; i < 4; i++) caja(mo, 0.6, 13.3, 0.4, "#111111", 0.4, sy, sz + 5.8 + i * 0.9);
+    caja(mo, 0.6, 1, 9, "#111111", 0.4, sy - 9, -md / 2 + 5.5);
+    caja(mo, 1.2, 6, 6, dis, 0.75, -mh / 2 + 5, md / 2 - 5);
+    const zocalo = mc.clone().add(new THREE.Vector3(0, sy, sz));
+
+    // Procesador
+    const cpu = parte(zocalo.clone().add(new THREE.Vector3(0.7, 0, 0)), [22, -2, 0], p.cpu.nombre);
+    caja(cpu, 0.4, 4, 4, "#cfcfcf");
+
+    // Cooler (torres de aletas + ventilador)
+    const cc = p.cooler.color || "#2b2b2e";
+    const co = parte(zocalo.clone().add(new THREE.Vector3(8.5, 0, 0)), [42, 6, 0], p.cooler.nombre.replace(/ \(.*\)$/, ""));
+    const torres = p.cooler.torres === 2 ? [-3.6, 3.6] : [0];
+    for (const tz of torres) {
+      caja(co, 15, 12, 4.5, cc, 0, 0, tz);
+      for (let k = 0; k < 6; k++) caja(co, 15.05, 0.12, 4.55, "#8a8a8a", 0, -4.5 + k * 1.8, tz);
+    }
+    ventilador(co, 12, 0, 0, torres.at(-1) + 3.6, [0, 0, 0], cc);
+
+    // RAM (1 o 2 módulos)
+    const rc = p.ram.color || "#2b2b2e";
+    const ram = parte(zocalo.clone().add(new THREE.Vector3(2.1, 0, 6.2)), [26, 10, 6], p.ram.nombre.replace(/ \(.*\)$/, ""));
+    for (let i = 0; i < p.ram.canales; i++) {
+      caja(ram, 3.4, 13.3, 0.7, rc, 0, 0, i * 1.8);
+      caja(ram, 0.5, 13.3, 0.8, "#9a9a9a", 1.6, 0, i * 1.8);
+    }
+
+    // SSD M.2
+    const ssd = parte(zocalo.clone().add(new THREE.Vector3(0.5, -13, 0)), [20, -10, 0], p.ssd.nombre.replace(/ \(.*\)$/, ""));
+    caja(ssd, 0.3, 2.2, 8, "#1a1a1a");
+    caja(ssd, 0.35, 1.8, 4, "#f2f2f2", 0.05, 0, 0.8);
+
+    // Placa de video: ventiladores abajo; al explotar gira para mostrarlos
+    const len = p.gpu.largo / 10, gc = p.gpu.color || "#2a2a2e";
+    const pcieY = mc.y + sy - 9;
+    const gpu = parte(new THREE.Vector3(bx + 6.6, pcieY - 3.2, -D / 2 + 1.5 + len / 2), [36, -4, 10], p.gpu.nombre, [0, 0, Math.PI / 2]);
+    caja(gpu, 12, 5, len, gc);
+    caja(gpu, 12, 0.3, len, "#9a9a9a", 0, 2.65);
+    caja(gpu, 12.4, 5.6, 0.3, "#c0c0c0", 0, 0, -len / 2 - 0.2);
+    const nfg = len > 28 ? 3 : 2, sf = Math.min(9.5, len / nfg - 0.6);
+    for (let i = 0; i < nfg; i++) ventilador(gpu, sf, 0, -2.6, (i - (nfg - 1) / 2) * (len / nfg), [Math.PI / 2, 0, 0], gc);
+
+    // Fuente
+    const fu = parte(new THREE.Vector3(0, 5.5, -D / 2 + 10), [36, 0, 12], p.fuente.nombre);
+    caja(fu, 14, 8.6, 15, "#1c1c1f");
+    ventilador(fu, 11, 7.1, 0, 0, [0, Math.PI / 2, 0], "#1c1c1f");
+
+    for (const [slot, g] of Object.entries({ gabinete: gab, vidrio, ventiladores: frente, mobo: mo, cpu, cooler: co, ram, ssd, gpu, fuente: fu }))
+      g.userData.slot = slot === "vidrio" ? "gabinete" : slot;
+    for (const pt of partes) pt.alto = new THREE.Box3().setFromObject(pt.g).getSize(new THREE.Vector3()).y / 2 + 1.5;
+    aplicarSeleccion();
+  }
+
+  // ---------- Tocar una pieza: contorno verde + ficha al costado ----------
+  const info = document.getElementById("info3d");
+  let elegido = null;
+  const TEXTOS = {
+    cpu: ["Procesador", "Hace los cálculos del juego (física, IA, lógica) y le prepara el trabajo a la placa de video."],
+    cooler: ["Cooler", "Saca el calor del procesador para que no tenga que bajar su velocidad."],
+    mobo: ["Motherboard", "La placa base: conecta todas las piezas entre sí."],
+    ram: ["Memoria RAM", "Guarda lo que el juego necesita tener a mano mientras corre."],
+    gpu: ["Placa de video", "Dibuja cada imagen del juego. Es la pieza que más define los FPS."],
+    ssd: ["SSD", "Donde se instalan Windows y los juegos; define cuánto tardan en cargar."],
+    fuente: ["Fuente", "Convierte la corriente del enchufe y le da energía a todo."],
+    gabinete: ["Gabinete", "La caja: protege las piezas y ordena el flujo de aire."],
+    ventiladores: ["Ventiladores frontales", "Meten aire fresco por el frente del gabinete."],
+  };
+  function infoPieza(slot, p) {
+    const w = consumoTotal(p), sin = s => s.replace(/ \(.*\)$/, "");
+    const datos = {
+      cpu: [["Modelo", p.cpu.nombre], ["Socket", p.cpu.socket], ["Consumo máximo", `~${p.cpu.consumo} W`],
+        ["Rendimiento en juegos", `${p.cpu.indice}/100 (9800X3D = 100, estimado)`], ["Techo estimado", `~${num.format(rendimiento(p, "fps", "1440").cpu)} FPS`]],
+      cooler: [["Modelo", sin(p.cooler.nombre)], ["Tipo", p.cooler.torres === 2 ? "Aire, doble torre" : "Aire, una torre"], ["Color", p.cooler.color ? "Blanco" : "Negro"]],
+      mobo: [["Modelo", sin(p.mobo.nombre)], ["Socket", p.mobo.socket], ["Memoria", p.mobo.ram], ["Formato", p.mobo.formato]],
+      ram: [["Modelo", sin(p.ram.nombre)], ["Capacidad", `${p.ram.gb} GB`], ["Tipo", p.ram.tipo], ["Módulos", p.ram.canales === 1 ? "1 (single channel)" : "2 (dual channel)"]],
+      gpu: [["Modelo", p.gpu.nombre], ["Consumo", `~${p.gpu.consumo} W`], ["Largo", `${p.gpu.largo} mm (aprox.)`],
+        ["1440p", `${num.format(p.gpu.fps_1440)} FPS · con RT ${num.format(p.gpu.rt_1440)}`], ["4K", `${num.format(p.gpu.fps_4k)} FPS · con RT ${num.format(p.gpu.rt_4k)}`]],
+      ssd: [["Modelo", sin(p.ssd.nombre)], ["Conexión", "M.2 NVMe"]],
+      fuente: [["Modelo", p.fuente.nombre], ["Potencia", `${p.fuente.watts} W`], ["Consumo de tu PC", `~${w} W`], ["Margen", `${p.fuente.watts - w} W`]],
+      gabinete: [["Modelo", sin(p.gabinete.nombre)], ["Mothers", p.gabinete.formatos.join(" / ")], ["Placa de video", `hasta ${p.gabinete.gpuMax} mm (la tuya: ${p.gpu.largo} mm)`]],
+      ventiladores: [["Cantidad", p.gabinete.formatos.includes("ATX") ? "3" : "2"], ["Ubicación", "Frente del gabinete"]],
+    }[slot];
+    return `<h3>${TEXTOS[slot][0]}</h3><p class="muted" style="margin-top:0">${TEXTOS[slot][1]}</p>
+      <table>${datos.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+      ${CAT[slot] ? `<div class="fila"><button data-cambiar="${slot}">Cambiar esta pieza</button></div>` : ""}`;
+  }
+  function aplicarSeleccion() {
+    contorno.selectedObjects = elegido ? partes.filter(pt => pt.g.userData.slot === elegido).map(pt => pt.g) : [];
+    info.innerHTML = elegido ? infoPieza(elegido, piezas(actual()))
+      : '<p class="muted">Tocá una pieza del modelo para ver qué es y sus características.</p>';
+  }
+  info.addEventListener("click", ev => {
+    const s = ev.target.closest("[data-cambiar]")?.dataset.cambiar;
+    const sel = s && document.querySelector(`select[data-campo="${s}"]`);
+    if (sel) { sel.scrollIntoView({ block: "center", behavior: "smooth" }); sel.focus(); }
+  });
+
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), lienzo = renderer.domElement;
+  function piezaEn(ev) {
+    const r = lienzo.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    for (const hit of ray.intersectObjects(modelo.children, true)) {
+      let o = hit.object;
+      while (o && !o.userData.slot) o = o.parent;
+      if (o) return o.userData.slot;
+    }
+    return null;
+  }
+  let inicio = null;
+  lienzo.addEventListener("pointerdown", ev => { inicio = [ev.clientX, ev.clientY]; });
+  lienzo.addEventListener("pointerup", ev => {
+    // un toque (no un arrastre para girar) elige la pieza; tocar el fondo la deselecciona
+    if (!inicio || Math.hypot(ev.clientX - inicio[0], ev.clientY - inicio[1]) > 6) return;
+    elegido = piezaEn(ev);
+    aplicarSeleccion();
+  });
+  let sobre = null; // pieza bajo el mouse: muestra su nombre
+  lienzo.addEventListener("pointermove", ev => {
+    if (ev.pointerType !== "mouse" || ev.buttons !== 0) return;
+    sobre = piezaEn(ev);
+    lienzo.style.cursor = sobre ? "pointer" : "grab";
+  });
+  lienzo.addEventListener("pointerleave", () => { sobre = null; });
+
+  window.actualizar3D = () => {
+    const p = piezas(actual());
+    document.getElementById("nombre3d").textContent = actual().nombre || "Sin nombre";
+    const k = SLOTS.map(([s]) => p[s].id).join();
+    if (k !== clave) { clave = k; construir(p); }
+  };
+  window.actualizar3D();
+
+  // Explosión: botón (animado) y barra (manual)
+  const btn = document.getElementById("btn-explotar"), rango = document.getElementById("rango-explotar");
+  let e = 0, objetivo = 0;
+  const marcarBtn = () => { btn.textContent = objetivo > 0.5 ? "Armar" : "Explotar"; btn.setAttribute("aria-pressed", objetivo > 0.5); };
+  btn.addEventListener("click", () => { objetivo = objetivo > 0.5 ? 0 : 1; marcarBtn(); });
+  rango.addEventListener("input", () => { objetivo = e = +rango.value; marcarBtn(); });
+
+  function tam() {
+    const w = visor.clientWidth, h = Math.round(Math.min(560, Math.max(320, w * 0.7)));
+    renderer.setSize(w, h);
+    composer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(tam).observe(visor);
+  tam();
+  let visible = true;
+  new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(visor);
+
+  const v = new THREE.Vector3(), centroArmado = new THREE.Vector3(0, 20, 0), centroExplotado = new THREE.Vector3(24, 18, 4);
+  controls.target.copy(centroArmado);
+  let sPrevio = 0;
+  function cuadro() {
+    requestAnimationFrame(cuadro);
+    if (!visible) return;
+    if (Math.abs(objetivo - e) > 0.001) { e += (objetivo - e) * (quieto ? 1 : 0.07); rango.value = e; }
+    const s = e * e * (3 - 2 * e); // suavizado
+    for (const pt of partes) {
+      pt.g.position.copy(pt.base).addScaledVector(pt.delta, s);
+      pt.g.rotation.set(pt.giro[0] * s, pt.giro[1] * s, pt.giro[2] * s);
+      if (pt.vidrio) pt.vidrio.material.opacity = 0.18 * (1 - s);
+    }
+    if (!quieto) for (const a of aspas) a.rotation.z += 0.12;
+    // La cámara acompaña el centro y se aleja a medida que se separan las piezas (respeta el giro/zoom del usuario).
+    if (s !== sPrevio) {
+      const antes = controls.target.clone(), off = camera.position.clone().sub(antes);
+      controls.target.lerpVectors(centroArmado, centroExplotado, s);
+      off.multiplyScalar((1 + 0.35 * s) / (1 + 0.35 * sPrevio));
+      camera.position.copy(controls.target).add(off);
+      sPrevio = s;
+    }
+    controls.update();
+    composer.render();
+    const ancho = renderer.domElement.clientWidth, alto = renderer.domElement.clientHeight;
+    for (const pt of partes) {
+      if (!pt.div.textContent) continue;
+      pt.g.getWorldPosition(v);
+      v.y += pt.alto;
+      v.project(camera);
+      const slot = pt.g.userData.slot, o = v.z < 1 && (slot === elegido || slot === sobre) ? 1 : 0;
+      pt.div.style.opacity = o;
+      pt.div.style.transform = `translate(${(v.x + 1) / 2 * ancho}px, ${(1 - v.y) / 2 * alto}px) translate(-50%, -100%)`;
+    }
+  }
+  cuadro();
+}
+</script>
+</body>
+</html>
