@@ -52,10 +52,11 @@
   @media (min-width: 820px) { .editor { grid-template-columns: 1fr 1fr; } }
   .campos { display: grid; gap: .6rem; }
   .campos label { display: grid; gap: .15rem; font-size: .85rem; color: var(--muted); }
-  .campos input, .campos select { font: inherit; font-size: .95rem; color: var(--text); background: var(--bg);
+  /* Todo desplegable usa el mismo formato: píldora con flecha en círculo gris claro. */
+  .campos input, select { font: inherit; font-size: .95rem; color: var(--text); background: var(--bg);
     border: 1px solid var(--line); border-radius: 999px; padding: .45rem .9rem; width: 100%; }
   /* flecha propia: chevron oscuro dentro de un círculo gris claro */
-  .campos select { appearance: none; -webkit-appearance: none; padding-right: 2.6rem; cursor: pointer;
+  select { appearance: none; -webkit-appearance: none; padding-right: 2.6rem; cursor: pointer;
     background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23d4d4d4'/%3E%3Cpath d='M7.5 10l4.5 4.5 4.5-4.5' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .35rem center / 1.5rem; }
   .fila { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .4rem; }
   ul.chequeos { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; font-size: .92rem; }
@@ -99,7 +100,7 @@
   summary b { font-size: 1.05rem; }
   .ficha { padding: 0 .9rem .9rem; }
   .perfiles { display: grid; gap: .4rem; }
-  [data-comparar] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: .4rem .9rem; max-width: 45%; }
+  [data-comparar] { width: auto; flex: 1 1 12rem; max-width: 20rem; }
   .comparar td { white-space: normal; text-align: left; vertical-align: top; }
   .comparar td:first-child { color: var(--muted); white-space: nowrap; }
   .comparar .gana { color: var(--good); font-weight: 700; }
@@ -386,6 +387,14 @@ const PIEZAS_MI_PC = { cpu: "7800x3d", cooler: "frozn-a620w", mobo: "x870sl", ra
 const PC_5700G = { nombre: "PC Ryzen 5700G", mia: true, tienda: "", precio: 0, cpu: "5700g", gpu: "rx9070xt-sl", ram: "fury-d4-32", gabinete: "shadow800fx",
   mobo: "b550", cooler: "generico", ssd: "wd-sn770-1tb", fuente: "cm-gx3-1250",
   nota: "Además: otro WD Black SN770 de 500 GB, un disco rígido de 3 TB y 3 ventiladores ID-Cooling TF-12015-K. Sin confirmar: mother y cooler (están cargados genéricos)." };
+// Versiones NVIDIA de las dos PCs: mismas piezas con la RTX 5070 Ti, rival directa de la RX 9070 XT.
+// Precio: el de Mi PC cambiando la placa a precios de Compra Gamer (4.850.272 − 1.905.750 + 2.666.400).
+const PCS_NVIDIA = [
+  { ...PIEZAS_MI_PC, nombre: "Mi PC versión NVIDIA", tienda: "Compra Gamer (precio estimado)", mia: true, gpu: "rtx5070ti-prime", precio: 5610922,
+    nota: "Igual a Mi PC pero con ASUS Prime RTX 5070 Ti en lugar de la RX 9070 XT. Precio estimado: el de Mi PC cambiando la placa." },
+  { ...PC_5700G, nombre: "PC Ryzen 5700G versión NVIDIA", gpu: "rtx5070ti-prime",
+    nota: "Igual a la PC Ryzen 5700G pero con ASUS Prime RTX 5070 Ti en lugar de la RX 9070 XT. " + PC_5700G.nota },
+];
 // Precios por transferencia en Compra Gamer al 13/12/2026. Mother, RAM, fuente y gabinete de estos ejemplos son supuestos.
 const EJEMPLOS = [
   { nombre: "Un poco más barata", gpu: "rx9070", cpu: "7800x3d", precio: 4440922, fuente: "f650" },
@@ -394,6 +403,7 @@ const EJEMPLOS = [
   { nombre: "Un poco más cara", gpu: "rtx5070ti", cpu: "7800x3d", precio: 5530572, fuente: "f750" },
   { nombre: "Bastante más cara", gpu: "rtx5080", cpu: "9800x3d", precio: 6489490, fuente: "f850" },
   PC_5700G,
+  ...PCS_NVIDIA,
 ].map(e => ({ tienda: "Compra Gamer", link: "", mobo: "b650", ram: "d5-32", gabinete: "mid", cooler: "generico", ssd: "nvme-1tb", ...e }));
 
 // Mediciones de las dos placas en la misma prueba. Sin "ti": la fuente solo publicó la diferencia en % (campo dif).
@@ -511,6 +521,7 @@ if (!estado.conPiezasReales) { estado.armados.forEach(a => { if (a.mia && a.nomb
 if (!estado.con5700g) { if (!estado.armados.some(a => a.nombre === PC_5700G.nombre)) estado.armados.push(structuredClone(PC_5700G)); estado.con5700g = true; }
 // Datos que llegaron después: fuente y discos de la PC del 5700G.
 if (!estado.con5700gDiscos) { estado.armados.forEach(a => { if (a.nombre === PC_5700G.nombre) Object.assign(a, { ssd: PC_5700G.ssd, fuente: PC_5700G.fuente, nota: PC_5700G.nota }); }); estado.con5700gDiscos = true; }
+if (!estado.conNvidia) { for (const n of PCS_NVIDIA) if (!estado.armados.some(a => a.nombre === n.nombre)) estado.armados.push({ link: "", ...structuredClone(n) }); estado.conNvidia = true; }
 const abiertas = new Set(estado.armados.flatMap((a, i) => a.mia ? [i] : []).slice(0, 1)); // la primera arranca abierta
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch {} };
 const actual = () => estado.armados[estado.sel];
