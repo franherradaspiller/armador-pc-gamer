@@ -97,6 +97,9 @@
   summary { cursor: pointer; padding: .7rem .9rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; }
   summary b { font-size: 1.05rem; }
   .ficha { padding: 0 .9rem .9rem; }
+  .perfiles { display: grid; gap: .4rem; }
+  .perfiles button { display: grid; gap: .1rem; width: 100%; text-align: left; border-radius: 12px; padding: .5rem .8rem; }
+  .perfiles small { opacity: .75; font-size: .8rem; }
   .ficha table td:first-child { color: var(--muted); }
   .ficha td { white-space: normal; text-align: left; }
 </style>
@@ -122,13 +125,17 @@
   <div class="layout">
   <aside>
     <section>
+      <h2>Mis PCs</h2>
+      <div id="perfiles" class="perfiles" aria-label="Tus PCs guardadas"></div>
+    </section>
+    <section>
       <h2>Componentes</h2>
       <div id="componentes" class="campos"></div>
     </section>
   </aside>
   <div>
   <section>
-    <h2>Mis PCs</h2>
+    <h2>Detalle de tus PCs</h2>
     <div class="controls" style="margin-bottom:.6rem;align-items:center">
       <span class="muted">En 3D: <b id="nombre3d"></b></span>
       <button id="btn-explotar" aria-pressed="false">Explotar</button>
@@ -184,7 +191,7 @@
   </div>
   </div>
 
-  <p class="muted">FPS de placas: jerarquía de GPUs de Tom's Hardware (junio 2026), ultra, sin reescalado, medidos con un procesador tope. El límite del procesador es una estimación propia aproximada (índice relativo, 9800X3D = 100). Largos de placa aproximados: confirmalos en la ficha del modelo.</p>
+  <p class="muted">FPS de placas: jerarquía de GPUs de Tom's Hardware (junio 2026), ultra, sin reescalado, medidos con un procesador tope. El límite del procesador es una estimación propia aproximada (índice relativo, 9800X3D = 100). Largos de placa aproximados: confirmalos en la ficha del modelo. Precios de contado/transferencia de Compra Gamer y Full H4rd relevados el 13/12/2026: cambian seguido, tocá el link de cada pieza para ver el actual.</p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
@@ -192,64 +199,176 @@
 // ---------- Catálogo (sumá componentes acá) ----------
 const CAT = {
   cpu: [
-    { id: "9800x3d", nombre: "Ryzen 7 9800X3D", socket: "AM5", consumo: 162, indice: 100 },
-    { id: "7800x3d", nombre: "Ryzen 7 7800X3D", socket: "AM5", consumo: 162, indice: 90 },
-    { id: "9700x", nombre: "Ryzen 7 9700X", socket: "AM5", consumo: 88, indice: 78 },
-    { id: "7600x", nombre: "Ryzen 5 7600X", socket: "AM5", consumo: 142, indice: 72 },
+    { id: "9950x3d", nombre: "Ryzen 9 9950X3D", socket: "AM5", consumo: 200, indice: 100, precios: { cg: 1321844, fh: 1420589 } },
+    { id: "9800x3d", nombre: "Ryzen 7 9800X3D", socket: "AM5", consumo: 162, indice: 100, precios: { cg: 834071, fh: 1020536 } },
+    { id: "7800x3d", nombre: "Ryzen 7 7800X3D", socket: "AM5", consumo: 162, indice: 90, precios: { cg: 663153, fh: 747600 } },
+    { id: "7700x3d", nombre: "Ryzen 7 7700X3D", socket: "AM5", consumo: 142, indice: 86, precios: { cg: 594812, fh: 623850 } },
+    { id: "7600x3d", nombre: "Ryzen 5 7600X3D", socket: "AM5", consumo: 88, indice: 82, precios: { cg: 423761, fh: 475010 } },
+    { id: "9950x", nombre: "Ryzen 9 9950X", socket: "AM5", consumo: 200, indice: 83, precios: { cg: 1128263, fh: 1169290 } },
+    { id: "9900x", nombre: "Ryzen 9 9900X", socket: "AM5", consumo: 162, indice: 81, precios: { cg: 766205, fh: 844700 } },
+    { id: "9700x", nombre: "Ryzen 7 9700X", socket: "AM5", consumo: 88, indice: 78, precios: { cg: 605422, fh: 651397 } },
+    { id: "9600x", nombre: "Ryzen 5 9600X", socket: "AM5", consumo: 88, indice: 76, precios: { cg: 424085, fh: 394047 } },
+    { id: "7700", nombre: "Ryzen 7 7700", socket: "AM5", consumo: 88, indice: 74, precios: { cg: 576900, fh: 621830 } },
+    { id: "7600x", nombre: "Ryzen 5 7600X", socket: "AM5", consumo: 142, indice: 72, precios: { cg: 402599, fh: 377530 } },
+    { id: "7600", nombre: "Ryzen 5 7600", socket: "AM5", consumo: 88, indice: 70, precios: { cg: 364177, fh: 390059 } },
+    { id: "8600g", nombre: "Ryzen 5 8600G", socket: "AM5", consumo: 88, indice: 58, precios: { cg: 317792, fh: 337540 } },
+    { id: "5800x3d", nombre: "Ryzen 7 5800X3D", socket: "AM4", consumo: 142, indice: 75, precios: { cg: 675953, fh: 776670 } },
     { id: "5700x3d", nombre: "Ryzen 7 5700X3D", socket: "AM4", consumo: 142, indice: 72 },
-    { id: "5600x", nombre: "Ryzen 5 5600X", socket: "AM4", consumo: 88, indice: 60 },
-    { id: "14700k", nombre: "Core i7-14700K", socket: "LGA1700", consumo: 253, indice: 82 },
-    { id: "14600k", nombre: "Core i5-14600K", socket: "LGA1700", consumo: 181, indice: 78 },
-    { id: "12400f", nombre: "Core i5-12400F", socket: "LGA1700", consumo: 117, indice: 58 },
+    { id: "5700x", nombre: "Ryzen 7 5700X", socket: "AM4", consumo: 88, indice: 60, precios: { cg: 353136, fh: 399100 } },
+    { id: "5600x", nombre: "Ryzen 5 5600X", socket: "AM4", consumo: 88, indice: 60, precios: { fh: 333630 } },
+    { id: "5700g", nombre: "Ryzen 7 5700G", socket: "AM4", consumo: 88, indice: 52, precios: { fh: 384500 } },
+    { id: "5600", nombre: "Ryzen 5 5600", socket: "AM4", consumo: 88, indice: 58, precios: { fh: 274420 } },
+    { id: "285k", nombre: "Core Ultra 9 285K", socket: "LGA1851", consumo: 250, indice: 82, precios: { cg: 1197100, fh: 1442590 } },
+    { id: "270kplus", nombre: "Core Ultra 7 270K Plus", socket: "LGA1851", consumo: 250, indice: 82, precios: { cg: 657832, fh: 723270 } },
     { id: "265k", nombre: "Core Ultra 7 265K", socket: "LGA1851", consumo: 250, indice: 78 },
+    { id: "250kplus", nombre: "Core Ultra 5 250K Plus", socket: "LGA1851", consumo: 159, indice: 78, precios: { cg: 463476 } },
+    { id: "245k", nombre: "Core Ultra 5 245K", socket: "LGA1851", consumo: 159, indice: 72, precios: { cg: 411839 } },
+    { id: "225", nombre: "Core Ultra 5 225", socket: "LGA1851", consumo: 121, indice: 66, precios: { cg: 344050, fh: 368940 } },
+    { id: "14900k", nombre: "Core i9-14900K", socket: "LGA1700", consumo: 253, indice: 84, precios: { fh: 1233645 } },
+    { id: "14700k", nombre: "Core i7-14700K", socket: "LGA1700", consumo: 253, indice: 82, precios: { fh: 873119 } },
+    { id: "14600k", nombre: "Core i5-14600K", socket: "LGA1700", consumo: 181, indice: 78 },
+    { id: "14400f", nombre: "Core i5-14400F", socket: "LGA1700", consumo: 148, indice: 66, precios: { fh: 319526 } },
+    { id: "12700k", nombre: "Core i7-12700K", socket: "LGA1700", consumo: 190, indice: 72, precios: { cg: 539200 } },
+    { id: "12600k", nombre: "Core i5-12600K", socket: "LGA1700", consumo: 150, indice: 68, precios: { cg: 395368 } },
+    { id: "12400f", nombre: "Core i5-12400F", socket: "LGA1700", consumo: 117, indice: 58, precios: { cg: 260370, fh: 326230 } },
+    { id: "12100f", nombre: "Core i3-12100F", socket: "LGA1700", consumo: 89, indice: 48, precios: { cg: 168206, fh: 197350 } },
   ],
   mobo: [
-    { id: "b650", nombre: "B650 (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX" },
+    { id: "b650", nombre: "B650 genérica (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX" },
     { id: "x870sl", nombre: "ASRock X870 Steel Legend WiFi (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX", color: "#2b2b2e", disipa: "#e9e9e9" },
-    { id: "b650m", nombre: "B650M (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX" },
-    { id: "a620m", nombre: "A620M (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX" },
-    { id: "b550", nombre: "B550 (ATX)", socket: "AM4", ram: "DDR4", formato: "ATX" },
-    { id: "b760", nombre: "B760 DDR5 (ATX)", socket: "LGA1700", ram: "DDR5", formato: "ATX" },
-    { id: "b760m4", nombre: "B760M DDR4 (mATX)", socket: "LGA1700", ram: "DDR4", formato: "mATX" },
-    { id: "z890", nombre: "Z890 (ATX)", socket: "LGA1851", ram: "DDR5", formato: "ATX" },
+    { id: "x870e-nova", nombre: "ASRock X870E Nova WiFi (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX", precios: { cg: 732300 } },
+    { id: "x870-riptide", nombre: "ASRock X870 Riptide WiFi (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX", precios: { cg: 526500 } },
+    { id: "x870-pro-rs", nombre: "ASRock X870 Pro RS (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX", precios: { cg: 332986 } },
+    { id: "b850-riptide", nombre: "ASRock B850 Riptide WiFi (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX", precios: { cg: 387695 } },
+    { id: "b850-pro-rs", nombre: "ASRock B850 Pro RS (ATX)", socket: "AM5", ram: "DDR5", formato: "ATX", precios: { cg: 306024 } },
+    { id: "b850m-a", nombre: "ASUS Prime B850M-A (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX", precios: { cg: 249481 } },
+    { id: "b650m-pro-rs", nombre: "ASRock B650M Pro RS (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX", precios: { cg: 229259 } },
+    { id: "b650m-b", nombre: "MSI PRO B650M-B (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX", precios: { cg: 136179 } },
+    { id: "a620m-k", nombre: "ASUS Prime A620M-K (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX", precios: { cg: 125149 } },
+    { id: "b650m", nombre: "B650M genérica (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX" },
+    { id: "a620m", nombre: "A620M genérica (mATX)", socket: "AM5", ram: "DDR5", formato: "mATX" },
+    { id: "b550", nombre: "B550 genérica (ATX)", socket: "AM4", ram: "DDR4", formato: "ATX" },
+    { id: "z790-tuf", nombre: "ASUS TUF Gaming Z790-Plus WiFi DDR5 (ATX)", socket: "LGA1700", ram: "DDR5", formato: "ATX", precios: { cg: 451134 } },
+    { id: "b760m-sl", nombre: "ASRock B760M Steel Legend WiFi DDR5 (mATX)", socket: "LGA1700", ram: "DDR5", formato: "mATX", precios: { cg: 266756 } },
+    { id: "b760m-e", nombre: "MSI PRO B760M-E DDR5 (mATX)", socket: "LGA1700", ram: "DDR5", formato: "mATX", precios: { cg: 145680 } },
+    { id: "h610m-k4", nombre: "Gigabyte H610M K DDR4 (mATX)", socket: "LGA1700", ram: "DDR4", formato: "mATX", precios: { cg: 113923 } },
+    { id: "b760", nombre: "B760 DDR5 genérica (ATX)", socket: "LGA1700", ram: "DDR5", formato: "ATX" },
+    { id: "b760m4", nombre: "B760M DDR4 genérica (mATX)", socket: "LGA1700", ram: "DDR4", formato: "mATX" },
+    { id: "z890", nombre: "Z890 genérica (ATX)", socket: "LGA1851", ram: "DDR5", formato: "ATX" },
   ],
   ram: [
-    { id: "d5-32", nombre: "32 GB DDR5-6000 (2×16)", tipo: "DDR5", gb: 32, canales: 2 },
-    { id: "klevv-32w", nombre: "KLEVV Bolt V White 32 GB DDR5-6000 CL30 (2×16)", tipo: "DDR5", gb: 32, canales: 2, color: "#f4f4f4" },
-    { id: "d5-64", nombre: "64 GB DDR5-6000 (2×32)", tipo: "DDR5", gb: 64, canales: 2 },
-    { id: "d5-16", nombre: "16 GB DDR5-6000 (2×8)", tipo: "DDR5", gb: 16, canales: 2 },
-    { id: "d5-16x1", nombre: "16 GB DDR5-5600 (1×16)", tipo: "DDR5", gb: 16, canales: 1 },
-    { id: "d4-32", nombre: "32 GB DDR4-3600 (2×16)", tipo: "DDR4", gb: 32, canales: 2 },
-    { id: "d4-16", nombre: "16 GB DDR4-3200 (2×8)", tipo: "DDR4", gb: 16, canales: 2 },
+    { id: "klevv-32w", nombre: "KLEVV Bolt V White 32 GB DDR5-6000 CL30 (2×16)", tipo: "DDR5", gb: 32, canales: 2, color: "#f4f4f4", precios: { cg: 1091750 } },
+    { id: "klevv-32", nombre: "KLEVV Bolt V 32 GB DDR5-6000 CL30 (2×16)", tipo: "DDR5", gb: 32, canales: 2, precios: { cg: 1049700 } },
+    { id: "patriot-32", nombre: "Patriot Viper Venom 32 GB DDR5-6000 CL30 (2×16)", tipo: "DDR5", gb: 32, canales: 2, precios: { cg: 1059600 } },
+    { id: "gskill-32", nombre: "G.Skill Ripjaws S5 32 GB DDR5-6000 CL38 (2×16)", tipo: "DDR5", gb: 32, canales: 2, precios: { cg: 1100400 } },
+    { id: "tdelta-32w", nombre: "Team T-Force Delta RGB White 32 GB DDR5-6000 CL30 (2×16)", tipo: "DDR5", gb: 32, canales: 2, color: "#f4f4f4", precios: { cg: 1176000 } },
+    { id: "klevv-64w", nombre: "KLEVV Cras V RGB White 64 GB DDR5-6000 CL30 (2×32)", tipo: "DDR5", gb: 64, canales: 2, color: "#f4f4f4", precios: { cg: 2169650 } },
+    { id: "klevv-16", nombre: "KLEVV Fit V 16 GB DDR5-6000 CL30 (2×8)", tipo: "DDR5", gb: 16, canales: 2, precios: { cg: 608550 } },
+    { id: "corsair-16x1", nombre: "Corsair Vengeance 16 GB DDR5-6000 (1×16)", tipo: "DDR5", gb: 16, canales: 1, precios: { cg: 529800 } },
+    { id: "d5-32", nombre: "32 GB DDR5-6000 genérica (2×16)", tipo: "DDR5", gb: 32, canales: 2 },
+    { id: "d5-64", nombre: "64 GB DDR5-6000 genérica (2×32)", tipo: "DDR5", gb: 64, canales: 2 },
+    { id: "d5-16", nombre: "16 GB DDR5-6000 genérica (2×8)", tipo: "DDR5", gb: 16, canales: 2 },
+    { id: "d5-16x1", nombre: "16 GB DDR5-5600 genérica (1×16)", tipo: "DDR5", gb: 16, canales: 1 },
+    { id: "corsair-d4-32", nombre: "Corsair Vengeance 32 GB DDR4-3200 (2×16)", tipo: "DDR4", gb: 32, canales: 2, precios: { cg: 498287 } },
+    { id: "tcreate-d4-32w", nombre: "Team T-Create White 32 GB DDR4-3200 (2×16)", tipo: "DDR4", gb: 32, canales: 2, color: "#f4f4f4", precios: { cg: 524750 } },
+    { id: "patriot-d4-16", nombre: "Patriot Viper Steel RGB 16 GB DDR4-3200 (2×8)", tipo: "DDR4", gb: 16, canales: 2, precios: { cg: 289700 } },
+    { id: "fury-d4-32", nombre: "Kingston Fury Beast RGB 32 GB DDR4-3200 (4×8)", tipo: "DDR4", gb: 32, canales: 2, modulos: 4 },
+    { id: "d4-32", nombre: "32 GB DDR4-3600 genérica (2×16)", tipo: "DDR4", gb: 32, canales: 2 },
+    { id: "d4-16", nombre: "16 GB DDR4-3200 genérica (2×8)", tipo: "DDR4", gb: 16, canales: 2 },
   ],
+  // FPS: jerarquía de Tom's Hardware (ultra, nativo). Largos aproximados.
   gpu: [
-    { id: "rx9070", nombre: "ASRock RX 9070 Challenger 16GB", corto: "RX 9070", consumo: 220, largo: 269, fps_1440: 104.0, fps_4k: 57.7, rt_1440: 47.6, rt_4k: 25.8 },
-    { id: "rx9070xt", nombre: "ASUS Prime RX 9070 XT 16GB OC", corto: "RX 9070 XT", consumo: 304, largo: 313, fps_1440: 116.5, fps_4k: 65.8, rt_1440: 55.5, rt_4k: 30.1 },
-    { id: "rtx5070", nombre: "ASUS TUF RTX 5070 12GB OC", corto: "RTX 5070", consumo: 250, largo: 300, fps_1440: 96.4, fps_4k: 54.3, rt_1440: 51.5, rt_4k: 22.7 },
-    { id: "rtx5070ti", nombre: "MSI RTX 5070 Ti 16GB Shadow 3X OC", corto: "RTX 5070 Ti", consumo: 300, largo: 307, fps_1440: 116.8, fps_4k: 68.6, rt_1440: 66.2, rt_4k: 36.7 },
-    { id: "rtx5080", nombre: "MSI RTX 5080 16GB Shadow 3X OC", corto: "RTX 5080", consumo: 360, largo: 338, fps_1440: 128.3, fps_4k: 77.4, rt_1440: 74.0, rt_4k: 42.1 },
+    { id: "rtx5090", nombre: "MSI RTX 5090 32GB Ventus 3X OC", corto: "RTX 5090", consumo: 575, largo: 325, fps_1440: 167.3, fps_4k: 110.8, rt_1440: 100.8, rt_4k: 64.1, precios: { fh: 19047780 } },
+    { id: "rtx5080", nombre: "MSI RTX 5080 16GB Shadow 3X OC", corto: "RTX 5080", consumo: 360, largo: 338, fps_1440: 128.3, fps_4k: 77.4, rt_1440: 74.0, rt_4k: 42.1, precios: { cg: 3374050 } },
+    { id: "rtx5070ti-prime", nombre: "ASUS Prime RTX 5070 Ti 16GB OC", corto: "RTX 5070 Ti", consumo: 300, largo: 304, fps_1440: 116.8, fps_4k: 68.6, rt_1440: 66.2, rt_4k: 36.7, precios: { cg: 2666400, fh: 2869327 } },
+    { id: "rtx5070ti", nombre: "MSI RTX 5070 Ti 16GB Shadow 3X OC", corto: "RTX 5070 Ti", consumo: 300, largo: 307, fps_1440: 116.8, fps_4k: 68.6, rt_1440: 66.2, rt_4k: 36.7, precios: { fh: 2779410 } },
+    { id: "rx9070xt", nombre: "ASUS Prime RX 9070 XT 16GB OC", corto: "RX 9070 XT", consumo: 304, largo: 313, fps_1440: 116.5, fps_4k: 65.8, rt_1440: 55.5, rt_4k: 30.1, precios: { cg: 1905750, fh: 2387171 } },
+    { id: "rx9070xt-reaper", nombre: "PowerColor Reaper RX 9070 XT 16GB", corto: "RX 9070 XT", consumo: 304, largo: 304, fps_1440: 116.5, fps_4k: 65.8, rt_1440: 55.5, rt_4k: 30.1, precios: { cg: 1755300, fh: 1941030 } },
+    { id: "rx9070xt-sl", nombre: "ASRock Steel Legend RX 9070 XT 16GB", corto: "RX 9070 XT", consumo: 304, largo: 335, color: "#e6e6e6", fps_1440: 116.5, fps_4k: 65.8, rt_1440: 55.5, rt_4k: 30.1 },
+    { id: "rx9070", nombre: "ASRock RX 9070 Challenger 16GB", corto: "RX 9070", consumo: 220, largo: 269, fps_1440: 104.0, fps_4k: 57.7, rt_1440: 47.6, rt_4k: 25.8, precios: { cg: 1496400, fh: 1719025 } },
+    { id: "rtx5070", nombre: "ASUS TUF RTX 5070 12GB OC", corto: "RTX 5070", consumo: 250, largo: 300, fps_1440: 96.4, fps_4k: 54.3, rt_1440: 51.5, rt_4k: 22.7, precios: { cg: 1971750, fh: 1994090 } },
+    { id: "rx9070gre", nombre: "ASUS Prime RX 9070 GRE 12GB OC", corto: "RX 9070 GRE", consumo: 220, largo: 304, fps_1440: 86.6, fps_4k: 46.3, rt_1440: 37.3, rt_4k: 15.5, precios: { fh: 1489997 } },
+    { id: "rtx5060ti16", nombre: "ASUS Prime RTX 5060 Ti 16GB OC", corto: "RTX 5060 Ti 16GB", consumo: 180, largo: 304, fps_1440: 73.4, fps_4k: 40.2, rt_1440: 38.9, rt_4k: 20.6, precios: { cg: 1649220, fh: 1786740 } },
+    { id: "rtx5060ti8", nombre: "ASUS Dual RTX 5060 Ti 8GB OC", corto: "RTX 5060 Ti 8GB", consumo: 180, largo: 229, fps_1440: 68.6, fps_4k: 28.1, rt_1440: 26.6, rt_4k: 7.2, precios: { cg: 1032250, fh: 1184229 } },
+    { id: "rx9060xt16", nombre: "ASRock RX 9060 XT 16GB Challenger OC", corto: "RX 9060 XT 16GB", consumo: 160, largo: 266, fps_1440: 67.3, fps_4k: 35.2, rt_1440: 31.0, rt_4k: 14.9, precios: { cg: 1249990, fh: 1499993 } },
+    { id: "rx9060xt8", nombre: "Gigabyte RX 9060 XT 8GB Gaming OC", corto: "RX 9060 XT 8GB", consumo: 150, largo: 281, fps_1440: 62.5, fps_4k: 29.7, rt_1440: 20.2, rt_4k: 7.3, precios: { fh: 1099800 } },
+    { id: "rtx5060", nombre: "Gigabyte RTX 5060 8GB Gaming OC", corto: "RTX 5060", consumo: 145, largo: 281, fps_1440: 59.8, fps_4k: 21.8, rt_1440: 24.6, rt_4k: 6.8, precios: { cg: 962900 } },
+    { id: "rx7600", nombre: "Gigabyte RX 7600 8GB Gaming OC", corto: "RX 7600", consumo: 165, largo: 282, fps_1440: 45.4, fps_4k: 18.4, rt_1440: 9.3, rt_4k: 4.1, precios: { cg: 674350, fh: 810007 } },
+    { id: "rtx5050", nombre: "Gigabyte RTX 5050 8GB Windforce OC", corto: "RTX 5050", consumo: 130, largo: 200, fps_1440: 45.2, fps_4k: 17.0, rt_1440: 18.7, rt_4k: 6.2, precios: { cg: 731200 } },
+    { id: "rtx3060", nombre: "ASUS Dual RTX 3060 12GB V2 OC", corto: "RTX 3060", consumo: 170, largo: 200, fps_1440: 41.9, fps_4k: 22.2, rt_1440: 20.7, rt_4k: 9.5, precios: { cg: 928300, fh: 1046460 } },
+    { id: "rtx3050", nombre: "Gigabyte RTX 3050 8GB Windforce V2 OC", corto: "RTX 3050", consumo: 130, largo: 200, fps_1440: 29.8, fps_4k: 12.6, rt_1440: 12.6, rt_4k: 4.5, precios: { fh: 751130 } },
   ],
-  fuente: [550, 650, 750, 850, 1000].map(w => ({ id: "f" + w, nombre: `${w} W 80+ Gold`, watts: w }))
-    .concat({ id: "rm1000e", nombre: "Corsair RM1000e 1000 W 80+ Gold", watts: 1000 }),
+  fuente: [
+    { id: "f550", nombre: "550 W 80+ Gold genérica", watts: 550 },
+    { id: "deepcool-pf650", nombre: "DeepCool PF650D V2 650 W 80+ Silver", watts: 650, precios: { cg: 79990 } },
+    { id: "f650", nombre: "650 W 80+ Gold genérica", watts: 650 },
+    { id: "antec-750", nombre: "Antec CSK750DC 750 W 80+ Bronze", watts: 750, precios: { cg: 87990 } },
+    { id: "deepcool-pf750", nombre: "DeepCool PF750D V2 750 W 80+ Silver", watts: 750, precios: { cg: 96393 } },
+    { id: "cm-mwe750", nombre: "Cooler Master MWE V3 750 W 80+ Gold modular", watts: 750, precios: { cg: 138100 } },
+    { id: "f750", nombre: "750 W 80+ Gold genérica", watts: 750 },
+    { id: "deepcool-pf850", nombre: "DeepCool PF850D V2 850 W 80+ Silver", watts: 850, precios: { cg: 108732 } },
+    { id: "asrock-sl850", nombre: "ASRock Steel Legend 850 W 80+ Gold modular", watts: 850, precios: { cg: 160553 } },
+    { id: "cm-mwe850", nombre: "Cooler Master MWE 850 W 80+ Gold modular", watts: 850, precios: { cg: 170080 } },
+    { id: "f850", nombre: "850 W 80+ Gold genérica", watts: 850 },
+    { id: "rm1000e", nombre: "Corsair RM1000e 1000 W 80+ Gold", watts: 1000 },
+    { id: "asrock-sl1000", nombre: "ASRock Steel Legend 1000 W 80+ Gold modular", watts: 1000, precios: { cg: 214399 } },
+    { id: "f1000", nombre: "1000 W 80+ Gold genérica", watts: 1000 },
+    { id: "cm-gx3-1050", nombre: "Cooler Master GX3 1050 W 80+ Gold modular", watts: 1050, precios: { cg: 236200 } },
+    { id: "tt-gf-1200", nombre: "Thermaltake Toughpower GF A3 1200 W 80+ Gold", watts: 1200, precios: { cg: 245300 } },
+  ],
   cooler: [
     { id: "generico", nombre: "Disipador de torre genérico", torres: 1 },
     { id: "frozn-a620w", nombre: "ID-Cooling FROZN A620 ARGB White (doble torre)", torres: 2, color: "#f2f2f2" },
+    { id: "kelyx-cpc002", nombre: "Kelyx CPC002 (torre chica)", torres: 1, precios: { cg: 15650 } },
+    { id: "idc-fx120", nombre: "ID-Cooling FX120 ARGB (líquida 120 mm)", aio: 120, precios: { cg: 64990 } },
+    { id: "nautilus240", nombre: "Corsair Nautilus 240 RS LCD (líquida 240 mm)", aio: 240, precios: { cg: 124808 } },
+    { id: "tuf-lc3-240w", nombre: "ASUS TUF LC III 240 ARGB White (líquida 240 mm)", aio: 240, color: "#f2f2f2", precios: { cg: 170550 } },
+    { id: "luna360w", nombre: "Antec Luna 360 ARGB White (líquida 360 mm)", aio: 360, color: "#f2f2f2", precios: { cg: 96300 } },
+    { id: "le720", nombre: "DeepCool LE720 360 ARGB (líquida 360 mm)", aio: 360, precios: { cg: 98000 } },
+    { id: "cm-360l", nombre: "Cooler Master MasterLiquid 360L Core II (líquida 360 mm)", aio: 360, precios: { cg: 125200 } },
+    { id: "tuf-lc3-360", nombre: "ASUS TUF LC III 360 ARGB (líquida 360 mm)", aio: 360, precios: { cg: 220000 } },
+    { id: "lightloop360w", nombre: "be quiet! Light Loop 360 White (líquida 360 mm)", aio: 360, color: "#f2f2f2", precios: { cg: 240014 } },
   ],
   ssd: [
-    { id: "nvme-1tb", nombre: "SSD M.2 NVMe 1 TB" },
-    { id: "nv3-500", nombre: "Kingston NV3 500 GB (M.2 NVMe)" },
+    { id: "nvme-1tb", nombre: "SSD M.2 NVMe 1 TB genérico" },
+    { id: "nv3-500", nombre: "Kingston NV3 500 GB (M.2 NVMe)", precios: { cg: 181150 } },
+    { id: "wd-green-500", nombre: "WD Green SN350 500 GB (M.2 NVMe Gen3)", precios: { cg: 230350 } },
+    { id: "nv3-1tb", nombre: "Kingston NV3 1 TB (M.2 NVMe)", precios: { cg: 282990 } },
+    { id: "legend860-1tb", nombre: "ADATA Legend 860 1 TB (M.2 NVMe)", precios: { cg: 333910 } },
+    { id: "legend900-1tb", nombre: "ADATA Legend 900 Pro 1 TB (M.2 NVMe)", precios: { cg: 364800 } },
+    { id: "mp44-1tb", nombre: "Team MP44 1 TB (M.2 NVMe)", precios: { cg: 366550 } },
+    { id: "990evo-1tb", nombre: "Samsung 990 EVO Plus 1 TB (M.2 NVMe)", precios: { cg: 445550 } },
+    { id: "nv3-2tb", nombre: "Kingston NV3 2 TB (M.2 NVMe)", precios: { cg: 547650 } },
+    { id: "mars970-2tb", nombre: "ADATA XPG Mars 970 Plus 2 TB (M.2 NVMe Gen5)", precios: { cg: 699350 } },
   ],
+  // gpuMax: largo máximo de placa según el fabricante (aproximado en los que no lo publican claro).
   gabinete: [
-    { id: "frame4000d", nombre: "Corsair FRAME 4000D RS ARGB White (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#f2f2f2", estilo: "frame", medidas: [23.9, 48.7, 48.6] }, // medidas en cm: ancho, alto, prof.
-    { id: "mid", nombre: "Mid tower ATX (placas hasta 360 mm)", formatos: ["ATX", "mATX"], gpuMax: 360 },
-    { id: "midc", nombre: "Mid tower compacto (placas hasta 320 mm)", formatos: ["ATX", "mATX"], gpuMax: 320 },
-    { id: "mini", nombre: "Mini tower mATX (placas hasta 290 mm)", formatos: ["mATX"], gpuMax: 290 },
+    { id: "frame4000d", nombre: "Corsair FRAME 4000D RS ARGB White (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#f2f2f2", estilo: "frame", medidas: [23.9, 48.7, 48.6], precios: { cg: 171550 } }, // medidas en cm: ancho, alto, prof.
+    { id: "frame5000d-w", nombre: "Corsair FRAME 5000D RS ARGB White (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#f2f2f2", precios: { cg: 309800 } },
+    { id: "shadow800fx", nombre: "be quiet! Shadow Base 800 FX Black (placas hasta 430 mm)", formatos: ["ATX", "mATX"], gpuMax: 430, color: "#1b1b1d" },
+    { id: "lightbase900fx", nombre: "be quiet! Light Base 900 FX Black (placas hasta 450 mm)", formatos: ["ATX", "mATX"], gpuMax: 450, color: "#1b1b1d", precios: { cg: 339100 } },
+    { id: "lightbase500lx-w", nombre: "be quiet! Light Base 500 LX White (placas hasta 410 mm)", formatos: ["ATX", "mATX"], gpuMax: 410, color: "#f2f2f2", precios: { cg: 225500 } },
+    { id: "cg530", nombre: "DeepCool CG530 4F Black (placas hasta 380 mm)", formatos: ["ATX", "mATX"], gpuMax: 380, precios: { cg: 109400 } },
+    { id: "xyz-atom-w", nombre: "XYZ Atom White (placas hasta 360 mm)", formatos: ["ATX", "mATX"], gpuMax: 360, color: "#f2f2f2", precios: { cg: 83750 } },
+    { id: "cc550", nombre: "DeepCool CC550 4F ARGB (placas hasta 370 mm)", formatos: ["ATX", "mATX"], gpuMax: 370, precios: { cg: 54337 } },
+    { id: "mid", nombre: "Mid tower ATX genérico (placas hasta 360 mm)", formatos: ["ATX", "mATX"], gpuMax: 360 },
+    { id: "midc", nombre: "Mid tower compacto genérico (placas hasta 320 mm)", formatos: ["ATX", "mATX"], gpuMax: 320 },
+    { id: "mini", nombre: "Mini tower mATX genérico (placas hasta 290 mm)", formatos: ["mATX"], gpuMax: 290 },
   ],
 };
+// Precios de contado/transferencia relevados el 13/12/2026. Cambian seguido: tocá el link para ver el actual.
+const TIENDAS = {
+  cg: ["Compra Gamer", q => `https://compragamer.com/productos?criterio=${encodeURIComponent(q)}`],
+  fh: ["Full H4rd", q => `https://fullh4rd.com.ar/cat/search/${encodeURIComponent(q)}`],
+};
+const sinParen = s => s.replace(/ \(.*\)$/, "");
+const mejorPrecio = c => Object.entries(c.precios || {}).sort((a, b) => a[1] - b[1])[0]; // [tienda, precio] o undefined
 const SLOTS = [["cpu", "Procesador"], ["cooler", "Cooler"], ["mobo", "Motherboard"], ["ram", "Memoria RAM"], ["gpu", "Placa de video"], ["ssd", "SSD"], ["fuente", "Fuente"], ["gabinete", "Gabinete"]];
 // Tu PC real, armada por Compra Gamer.
 const PIEZAS_MI_PC = { cpu: "7800x3d", cooler: "frozn-a620w", mobo: "x870sl", ram: "klevv-32w", gpu: "rx9070xt", ssd: "nv3-500", fuente: "rm1000e", gabinete: "frame4000d", tienda: "Compra Gamer (armada por ellos)" };
 
+const PC_5700G = { nombre: "PC Ryzen 5700G", mia: true, tienda: "", precio: 0, cpu: "5700g", gpu: "rx9070xt-sl", ram: "fury-d4-32", gabinete: "shadow800fx",
+  mobo: "b550", cooler: "generico", ssd: "nvme-1tb", fuente: "f750", nota: "Sin confirmar: mother, cooler, fuente y SSD (están cargados genéricos). Tiene además 3 ventiladores ID-Cooling TF-12015-K." };
 // Precios por transferencia en Compra Gamer al 13/12/2026. Mother, RAM, fuente y gabinete de estos ejemplos son supuestos.
 const EJEMPLOS = [
   { nombre: "Un poco más barata", gpu: "rx9070", cpu: "7800x3d", precio: 4440922, fuente: "f650" },
@@ -257,6 +376,7 @@ const EJEMPLOS = [
   { nombre: "Mi PC", precio: 4850272, mia: true, ...PIEZAS_MI_PC },
   { nombre: "Un poco más cara", gpu: "rtx5070ti", cpu: "7800x3d", precio: 5530572, fuente: "f750" },
   { nombre: "Bastante más cara", gpu: "rtx5080", cpu: "9800x3d", precio: 6489490, fuente: "f850" },
+  PC_5700G,
 ].map(e => ({ tienda: "Compra Gamer", link: "", mobo: "b650", ram: "d5-32", gabinete: "mid", cooler: "generico", ssd: "nvme-1tb", ...e }));
 
 // Mediciones de las dos placas en la misma prueba. Sin "ti": la fuente solo publicó la diferencia en % (campo dif).
@@ -322,6 +442,7 @@ const requisitos = [
 // ---------- Lógica ----------
 const pieza = (slot, id) => CAT[slot].find(c => c.id === id) || CAT[slot][0];
 const piezas = b => Object.fromEntries(SLOTS.map(([s]) => [s, pieza(s, b[s])]));
+const sumaPiezas = p => SLOTS.reduce((r, [s, et]) => { const m = mejorPrecio(p[s]); if (m) r.total += m[1]; else r.faltan.push(et); return r; }, { total: 0, faltan: [] });
 const consumoTotal = p => p.cpu.consumo + p.gpu.consumo + 75; // 75 W: mother, RAM, discos, ventiladores
 
 function compatibilidad(p) {
@@ -370,6 +491,7 @@ estado.sel = Math.min(Math.max(0, estado.sel | 0), estado.armados.length - 1);
 if (!estado.conMias) { estado.armados.forEach(a => { if (a.nombre === "Mi PC") a.mia = true; }); estado.conMias = true; }
 // Guardados con las piezas supuestas: pasar "Mi PC" a la lista real de Compra Gamer una sola vez.
 if (!estado.conPiezasReales) { estado.armados.forEach(a => { if (a.mia && a.nombre === "Mi PC") Object.assign(a, PIEZAS_MI_PC); }); estado.conPiezasReales = true; }
+if (!estado.con5700g) { if (!estado.armados.some(a => a.nombre === PC_5700G.nombre)) estado.armados.push(structuredClone(PC_5700G)); estado.con5700g = true; }
 const abiertas = new Set(estado.armados.flatMap((a, i) => a.mia ? [i] : []).slice(0, 1)); // la primera arranca abierta
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch {} };
 const actual = () => estado.armados[estado.sel];
@@ -395,15 +517,17 @@ function renderForm() {
     <label>Tienda<input data-campo="tienda" value="${esc(b.tienda)}" placeholder="Compra Gamer, Mexx, Venex…"></label>
     <label>Link de la publicación<input data-campo="link" type="url" value="${esc(b.link)}" placeholder="https://…"></label>
     <label>Precio total (pesos)<input data-campo="precio" type="number" min="0" step="1" inputmode="numeric" value="${b.precio || ""}"></label>
+    <label>Notas<input data-campo="nota" value="${esc(b.nota)}" placeholder="Lo que falta confirmar, dónde se compró…"></label>
+    <p id="suma" class="muted" style="margin:0"></p>
     <div class="fila">
       ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver en la tienda ↗</a>` : ""}
       <button data-accion="mia">${b.mia ? "Sacar de Mis PCs" : "Guardar en Mis PCs"}</button>
       <button data-accion="duplicar">Duplicar</button>
       <button data-accion="borrar"${estado.armados.length < 2 ? " disabled" : ""}>Borrar</button>
     </div>`;
-  document.getElementById("componentes").innerHTML = `<p class="muted" style="margin:0">Editando: <b>${esc(b.nombre || "Sin nombre")}</b></p>` +
+  document.getElementById("componentes").innerHTML = `<label>Nombre de la PC<input data-campo="nombre" value="${esc(b.nombre)}"></label>` +
     SLOTS.map(([s, etiqueta]) => `<label>${etiqueta}<select data-campo="${s}">${CAT[s].map(c =>
-      `<option value="${c.id}"${c.id === pieza(s, b[s]).id ? " selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>`).join("");
+      `<option value="${c.id}"${c.id === pieza(s, b[s]).id ? " selected" : ""}>${esc(c.nombre)}${mejorPrecio(c) ? " · " + pesos.format(mejorPrecio(c)[1]) : ""}</option>`).join("")}</select></label>`).join("");
 }
 
 const compatHTML = c => c.map(x => `<li class="${x.nivel}">${esc(x.txt)}</li>`).join("");
@@ -425,13 +549,19 @@ const fpsHTML = p => [["fps", "1440"], ["fps", "4k"], ["rt", "1440"], ["rt", "4k
 
 // Diferencia promedio de la placa contra su rival directa, sacada de las mediciones de juegos.
 function juegosHTML(p) {
-  const rival = { rx9070xt: "RTX 5070 Ti", rtx5070ti: "RX 9070 XT" }[p.gpu.id];
+  const rival = { "RX 9070 XT": "RTX 5070 Ti", "RTX 5070 Ti": "RX 9070 XT" }[p.gpu.corto];
   if (!rival) return `<p class="muted">Todavía no hay mediciones de juegos para la ${esc(p.gpu.corto)}.</p>`;
-  const signo = d => p.gpu.id === "rx9070xt" ? d : (100 / (100 + d) - 1) * 100; // invierte la comparación para la 5070 Ti
+  const signo = d => p.gpu.corto === "RX 9070 XT" ? d : (100 / (100 + d) - 1) * 100; // invierte la comparación para la 5070 Ti
   return `<ul class="chequeos">` + [...new Set(mediciones.map(m => m.juego))].map(j => {
     const prom = rt => { const xs = mediciones.filter(m => m.juego === j && m.rt === rt).map(m => signo(difDe(m))); return xs.length ? celdaPct(promedio(xs)) : "—"; };
     return `<li>${j}: sin RT ${prom(false)} · con RT ${prom(true)}</li>`;
   }).join("") + `</ul><p class="muted">Contra la ${rival}. Positivo: tu placa va más rápido.</p>`;
+}
+
+function preciosHTML(c) {
+  const ps = Object.entries(c.precios || {}).sort((x, y) => x[1] - y[1]);
+  return ps.length ? "<br><small>" + ps.map(([t, v]) =>
+    `<a href="${esc(TIENDAS[t][1](sinParen(c.nombre)))}" target="_blank" rel="noopener noreferrer">${TIENDAS[t][0]}: ${pesos.format(v)}</a>`).join(" · ") + "</small>" : "";
 }
 
 function fichaHTML(a, i) {
@@ -439,21 +569,24 @@ function fichaHTML(a, i) {
   const ranking = estado.armados.filter(o => o.precio > 0)
     .map(o => o.precio / rendimiento(piezas(o), "fps", "1440").fps).sort((x, y) => x - y);
   const miPesoFps = a.precio ? a.precio / rendimiento(p, "fps", "1440").fps : null;
-  const fila = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  const fila = (k, v, c) => `<tr><td>${k}</td><td>${v}${c ? preciosHTML(c) : ""}</td></tr>`;
+  const sp = sumaPiezas(p);
   return `<div class="ficha">
     <p>${esc(a.tienda || "Sin tienda")}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver publicación ↗</a>` : ""}
       ${a.precio ? ` · <b>${pesos.format(a.precio)}</b>` : ""}</p>
+    ${a.nota ? `<p class="muted">${esc(a.nota)}</p>` : ""}
     <h3>Componentes</h3>
     <table>
-      ${fila("Procesador", `${esc(p.cpu.nombre)} · ${p.cpu.socket} · hasta ~${p.cpu.consumo} W`)}
-      ${fila("Cooler", esc(p.cooler.nombre))}
-      ${fila("Motherboard", `${esc(p.mobo.nombre)} · ${p.mobo.socket} · ${p.mobo.ram}`)}
-      ${fila("Memoria RAM", esc(p.ram.nombre))}
-      ${fila("Placa de video", `${esc(p.gpu.nombre)} · ${p.gpu.consumo} W · ${p.gpu.largo} mm`)}
-      ${fila("SSD", esc(p.ssd.nombre))}
-      ${fila("Fuente", `${esc(p.fuente.nombre)} (consumo estimado ~${w} W)`)}
-      ${fila("Gabinete", esc(p.gabinete.nombre))}
+      ${fila("Procesador", `${esc(p.cpu.nombre)} · ${p.cpu.socket} · hasta ~${p.cpu.consumo} W`, p.cpu)}
+      ${fila("Cooler", esc(p.cooler.nombre), p.cooler)}
+      ${fila("Motherboard", `${esc(p.mobo.nombre)} · ${p.mobo.socket} · ${p.mobo.ram}`, p.mobo)}
+      ${fila("Memoria RAM", esc(p.ram.nombre), p.ram)}
+      ${fila("Placa de video", `${esc(p.gpu.nombre)} · ${p.gpu.consumo} W · ${p.gpu.largo} mm`, p.gpu)}
+      ${fila("SSD", esc(p.ssd.nombre), p.ssd)}
+      ${fila("Fuente", `${esc(p.fuente.nombre)} (consumo estimado ~${w} W)`, p.fuente)}
+      ${fila("Gabinete", esc(p.gabinete.nombre), p.gabinete)}
     </table>
+    <p>Comprando cada pieza donde está más barata: <b>${pesos.format(sp.total)}</b>${sp.faltan.length ? ` <span class="muted">(sin precio: ${sp.faltan.join(", ").toLowerCase()})</span>` : ""}</p>
     <h3>Cuello de botella</h3><div class="cuello">${cuelloHTML(p, modo, res)}</div>
     <h3>FPS estimados</h3><div class="fps">${fpsHTML(p)}</div>
     <h3>Precio por rendimiento</h3>
@@ -474,8 +607,20 @@ function renderMias() {
   }).join("") : `<p class="muted">Todavía no guardaste ninguna. Elegí un armado y tocá "Guardar en Mis PCs".</p>`;
 }
 
+function renderPerfiles() {
+  const mias = estado.armados.flatMap((a, i) => a.mia ? [[a, i]] : []);
+  document.getElementById("perfiles").innerHTML = mias.map(([a, i]) => {
+    const p = piezas(a), sp = sumaPiezas(p), precio = a.precio || (sp.faltan.length ? 0 : sp.total); // suma parcial engañaría
+    return `<button data-perfil="${i}" aria-pressed="${i === estado.sel}"><b>${esc(a.nombre || "Sin nombre")}</b>
+      <small>${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)}${precio ? " · " + pesos.format(precio) : ""}</small></button>`;
+  }).join("") + `<button data-accion="nueva-mia">+ Nueva PC</button>`;
+}
+
 function renderResultados() {
   renderTabs();
+  renderPerfiles();
+  const sp = sumaPiezas(piezas(actual()));
+  document.getElementById("suma").innerHTML = `Por piezas, cada una donde está más barata: <b>${pesos.format(sp.total)}</b>${sp.faltan.length ? ` (sin precio: ${sp.faltan.join(", ").toLowerCase()})` : ""} <button data-accion="usar-suma">Usar como precio</button>`;
   const p = piezas(actual()), [modo, res] = modoRes();
   document.getElementById("compat").innerHTML = compatHTML(compatibilidad(p));
   document.getElementById("cuello").innerHTML = cuelloHTML(p, modo, res);
@@ -548,6 +693,13 @@ document.addEventListener("change", e => { if (["link", "nombre"].includes(e.tar
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.tab) estado.sel = +t.dataset.tab;
+  else if (t.dataset.perfil) { estado.sel = +t.dataset.perfil; abiertas.add(estado.sel); }
+  else if (t.dataset.accion === "nueva-mia") {
+    estado.armados.push({ ...structuredClone(actual()), nombre: "PC nueva", tienda: "", link: "", precio: 0, nota: "", mia: true });
+    estado.sel = estado.armados.length - 1; abiertas.add(estado.sel);
+    setTimeout(() => { const n = document.querySelector('#componentes [data-campo="nombre"]'); n.focus(); n.select(); });
+  }
+  else if (t.dataset.accion === "usar-suma") actual().precio = sumaPiezas(piezas(actual())).total;
   else if (t.dataset.editar) { estado.sel = +t.dataset.editar; setTimeout(() => document.getElementById("tabs").scrollIntoView({ behavior: "smooth" })); }
   else if (t.dataset.accion === "mia") { actual().mia = !actual().mia; if (actual().mia) abiertas.add(estado.sel); }
   else if (t.dataset.accion === "nuevo") { estado.armados.push({ ...structuredClone(actual()), nombre: "Armado nuevo", tienda: "", link: "", precio: 0 }); estado.sel = estado.armados.length - 1; }
@@ -833,17 +985,26 @@ function iniciar() {
     // Cooler (torres de aletas + ventilador)
     const cc = p.cooler.color || "#2b2b2e";
     const co = parte(zocalo.clone().add(new THREE.Vector3(8.5, 0, 0)), [42, 6, 0], p.cooler.nombre.replace(/ \(.*\)$/, ""));
-    const torres = p.cooler.torres === 2 ? [-3.6, 3.6] : [0];
-    for (const tz of torres) {
-      caja(co, 15, 12, 4.5, cc, 0, 0, tz);
-      for (let k = 0; k < 6; k++) caja(co, 15.05, 0.12, 4.55, "#8a8a8a", 0, -4.5 + k * 1.8, tz);
+    if (p.cooler.aio) {
+      // Líquida: bomba sobre el procesador y radiador con sus ventiladores bajo el techo (posiciones relativas a co).
+      caja(co, 2, 6, 6, cc, -7, 0, 0);
+      const n = p.cooler.aio / 120, largo = n * 12.4 + 1;
+      const r = new THREE.Vector3(2, H - 3.2, -D / 2 + 4 + largo / 2).sub(zocalo).sub(new THREE.Vector3(8.5, 0, 0));
+      caja(co, 12.4, 2.6, largo, "#1c1c1f", r.x, r.y, r.z);
+      for (let i = 0; i < n; i++) ventilador(co, 12, r.x, r.y - 2.7, r.z + (i - (n - 1) / 2) * 12.4, [Math.PI / 2, 0, 0], cc);
+    } else {
+      const torres = p.cooler.torres === 2 ? [-3.6, 3.6] : [0];
+      for (const tz of torres) {
+        caja(co, 15, 12, 4.5, cc, 0, 0, tz);
+        for (let k = 0; k < 6; k++) caja(co, 15.05, 0.12, 4.55, "#8a8a8a", 0, -4.5 + k * 1.8, tz);
+      }
+      ventilador(co, 12, 0, 0, torres.at(-1) + 3.6, [0, 0, 0], cc);
     }
-    ventilador(co, 12, 0, 0, torres.at(-1) + 3.6, [0, 0, 0], cc);
 
     // RAM (1 o 2 módulos)
     const rc = p.ram.color || "#2b2b2e";
     const ram = parte(zocalo.clone().add(new THREE.Vector3(2.1, 0, 6.2)), [26, 10, 6], p.ram.nombre.replace(/ \(.*\)$/, ""));
-    for (let i = 0; i < p.ram.canales; i++) {
+    for (let i = 0; i < (p.ram.modulos || p.ram.canales); i++) {
       caja(ram, 3.4, 13.3, 0.7, rc, 0, 0, i * 1.8);
       caja(ram, 0.5, 13.3, 0.8, "#9a9a9a", 1.6, 0, i * 1.8);
     }
@@ -894,9 +1055,9 @@ function iniciar() {
     const datos = {
       cpu: [["Modelo", p.cpu.nombre], ["Socket", p.cpu.socket], ["Consumo máximo", `~${p.cpu.consumo} W`],
         ["Rendimiento en juegos", `${p.cpu.indice}/100 (9800X3D = 100, estimado)`], ["Techo estimado", `~${num.format(rendimiento(p, "fps", "1440").cpu)} FPS`]],
-      cooler: [["Modelo", sin(p.cooler.nombre)], ["Tipo", p.cooler.torres === 2 ? "Aire, doble torre" : "Aire, una torre"], ["Color", p.cooler.color ? "Blanco" : "Negro"]],
+      cooler: [["Modelo", sin(p.cooler.nombre)], ["Tipo", p.cooler.aio ? `Líquida, radiador de ${p.cooler.aio} mm` : p.cooler.torres === 2 ? "Aire, doble torre" : "Aire, una torre"], ["Color", p.cooler.color ? "Blanco" : "Negro"]],
       mobo: [["Modelo", sin(p.mobo.nombre)], ["Socket", p.mobo.socket], ["Memoria", p.mobo.ram], ["Formato", p.mobo.formato]],
-      ram: [["Modelo", sin(p.ram.nombre)], ["Capacidad", `${p.ram.gb} GB`], ["Tipo", p.ram.tipo], ["Módulos", p.ram.canales === 1 ? "1 (single channel)" : "2 (dual channel)"]],
+      ram: [["Modelo", sin(p.ram.nombre)], ["Capacidad", `${p.ram.gb} GB`], ["Tipo", p.ram.tipo], ["Módulos", p.ram.canales === 1 ? "1 (single channel)" : `${p.ram.modulos || 2} (dual channel)`]],
       gpu: [["Modelo", p.gpu.nombre], ["Consumo", `~${p.gpu.consumo} W`], ["Largo", `${p.gpu.largo} mm (aprox.)`],
         ["1440p", `${num.format(p.gpu.fps_1440)} FPS · con RT ${num.format(p.gpu.rt_1440)}`], ["4K", `${num.format(p.gpu.fps_4k)} FPS · con RT ${num.format(p.gpu.rt_4k)}`]],
       ssd: [["Modelo", sin(p.ssd.nombre)], ["Conexión", "M.2 NVMe"]],
@@ -904,6 +1065,8 @@ function iniciar() {
       gabinete: [["Modelo", sin(p.gabinete.nombre)], ["Mothers", p.gabinete.formatos.join(" / ")], ...(p.gabinete.medidas ? [["Medidas", [1, 0, 2].map(i => num.format(p.gabinete.medidas[i])).join(" × ") + " cm (alto × ancho × prof.)"]] : []), ["Placa de video", `hasta ${p.gabinete.gpuMax} mm (la tuya: ${p.gpu.largo} mm)`]],
       ventiladores: [["Cantidad", p.gabinete.formatos.includes("ATX") ? "3" : "2"], ["Ubicación", "Frente del gabinete"]],
     }[slot];
+    const ps = Object.entries(CAT[slot] ? p[slot].precios || {} : {}).sort((x, y) => x[1] - y[1]);
+    if (ps.length) datos.push(["Precio", ps.map(([t, v]) => `${TIENDAS[t][0]} ${pesos.format(v)}`).join(" · ")]);
     return `<h3>${TEXTOS[slot][0]}</h3><p class="muted" style="margin-top:0">${TEXTOS[slot][1]}</p>
       <table>${datos.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
       ${CAT[slot] ? `<div class="fila"><button data-cambiar="${slot}">Cambiar esta pieza</button></div>` : ""}`;
