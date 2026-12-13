@@ -100,6 +100,10 @@
   summary b { font-size: 1.05rem; }
   .ficha { padding: 0 .9rem .9rem; }
   .perfiles { display: grid; gap: .4rem; }
+  .perfil { display: flex; gap: .3rem; align-items: stretch; }
+  .perfil > button:first-child { flex: 1; min-width: 0; }
+  .perfil .quitar { width: auto; padding: 0 .7rem; border-radius: 12px; }
+  select:disabled, input:disabled, button:disabled { opacity: .55; cursor: not-allowed; }
   [data-comparar] { width: auto; flex: 1 1 12rem; max-width: 20rem; }
   .comparar td { white-space: normal; text-align: left; vertical-align: top; }
   .comparar td:first-child { color: var(--muted); white-space: nowrap; }
@@ -542,6 +546,18 @@ if (!estado.con5700g) { if (!estado.armados.some(a => a.nombre === PC_5700G.nomb
 if (!estado.con5700gDiscos) { estado.armados.forEach(a => { if (a.nombre === PC_5700G.nombre) Object.assign(a, { ssd: PC_5700G.ssd, fuente: PC_5700G.fuente, nota: PC_5700G.nota }); }); estado.con5700gDiscos = true; }
 if (!estado.conNvidia) { for (const n of PCS_NVIDIA) if (!estado.armados.some(a => a.nombre === n.nombre)) estado.armados.push({ link: "", ...structuredClone(n) }); estado.conNvidia = true; }
 if (!estado.conEstimados) { estado.armados.forEach(a => { if (a.nombre === "Mi PC versión NVIDIA") Object.assign(a, { tienda: "Compra Gamer", precioEstimado: true }); }); estado.conEstimados = true; }
+// Las 4 PCs de referencia quedan fijas: no se editan ni se borran (se pueden duplicar).
+const FIJAS = ["Mi PC", "PC Ryzen 5700G", "Mi PC versión NVIDIA", "PC Ryzen 5700G versión NVIDIA"];
+estado.armados.forEach(a => { a.fija = !!a.mia && FIJAS.includes(a.nombre) && !a.copia; });
+function borrarPC(i) {
+  const a = estado.armados[i];
+  if (!a || a.fija || estado.armados.length < 2 || !confirm(`¿Eliminar "${a.nombre}"? No se puede deshacer.`)) return false;
+  estado.armados.splice(i, 1);
+  if (estado.sel === i) estado.sel = Math.max(0, estado.armados.findIndex(x => x.mia));
+  else if (estado.sel > i) estado.sel--;
+  abiertas.clear(); estado.comparar = undefined; // los índices se corren
+  return true;
+}
 const abiertas = new Set(estado.armados.flatMap((a, i) => a.mia ? [i] : []).slice(0, 1)); // la primera arranca abierta
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch {} };
 const actual = () => estado.armados[estado.sel];
@@ -561,22 +577,23 @@ function renderTabs() {
 }
 
 function renderForm() {
-  const b = actual(), link = linkSeguro(b.link);
+  const b = actual(), link = linkSeguro(b.link), bloq = b.fija ? " disabled" : "";
   document.getElementById("form").innerHTML = `
     <label>Nombre<input data-campo="nombre" value="${esc(b.nombre)}"></label>
-    <label>Tienda<input data-campo="tienda" value="${esc(b.tienda)}" placeholder="Compra Gamer, Mexx, Venex…"></label>
-    <label>Link de la publicación<input data-campo="link" type="url" value="${esc(b.link)}" placeholder="https://…"></label>
-    <label>Precio total (pesos)<input data-campo="precio" type="number" min="0" step="1" inputmode="numeric" value="${b.precio || ""}"></label>
-    <label>Notas<input data-campo="nota" value="${esc(b.nota)}" placeholder="Lo que falta confirmar, dónde se compró…"></label>
+    <label>Tienda<input data-campo="tienda"${bloq} value="${esc(b.tienda)}" placeholder="Compra Gamer, Mexx, Venex…"></label>
+    <label>Link de la publicación<input data-campo="link"${bloq} type="url" value="${esc(b.link)}" placeholder="https://…"></label>
+    <label>Precio total (pesos)<input data-campo="precio"${bloq} type="number" min="0" step="1" inputmode="numeric" value="${b.precio || ""}"></label>
+    <label>Notas<input data-campo="nota"${bloq} value="${esc(b.nota)}" placeholder="Lo que falta confirmar, dónde se compró…"></label>
     <p id="suma" class="muted" style="margin:0"></p>
     <div class="fila">
       ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver en la tienda ↗</a>` : ""}
-      <button data-accion="mia">${b.mia ? "Sacar de Mis PCs" : "Guardar en Mis PCs"}</button>
+      <button data-accion="mia"${bloq}>${b.mia ? "Sacar de Mis PCs" : "Guardar en Mis PCs"}</button>
       <button data-accion="duplicar">Duplicar</button>
-      <button data-accion="borrar"${estado.armados.length < 2 ? " disabled" : ""}>Borrar</button>
+      <button data-accion="borrar"${estado.armados.length < 2 || b.fija ? " disabled" : ""}>Eliminar</button>
     </div>`;
-  document.getElementById("componentes").innerHTML = `<label>Nombre de la PC<input data-campo="nombre" value="${esc(b.nombre)}"></label>` +
-    SLOTS.map(([s, etiqueta]) => `<label>${etiqueta}<select data-campo="${s}">${CAT[s].map(c =>
+  document.getElementById("componentes").innerHTML = (b.fija ? `<p class="muted" style="margin:0">PC de referencia: queda fija, no se edita ni se elimina. <button data-accion="duplicar">Duplicar para editarla</button></p>` : "") +
+    `<label>Nombre de la PC<input data-campo="nombre" value="${esc(b.nombre)}"${bloq}></label>` +
+    SLOTS.map(([s, etiqueta]) => `<label>${etiqueta}<select data-campo="${s}"${bloq}>${CAT[s].map(c =>
       `<option value="${c.id}"${c.id === pieza(s, b[s]).id ? " selected" : ""}>${esc(c.nombre)}${" · " + pesos.format(mejorPrecio(c)[1]) + (mejorPrecio(c)[0] === "est" ? " (estimado)" : "")}</option>`).join("")}</select></label>`).join("");
 }
 
@@ -661,8 +678,8 @@ function renderPerfiles() {
   const mias = estado.armados.flatMap((a, i) => a.mia ? [[a, i]] : []);
   document.getElementById("perfiles").innerHTML = mias.map(([a, i]) => {
     const p = piezas(a), precio = precioPC(a);
-    return `<button data-perfil="${i}" aria-pressed="${i === estado.sel}"><b>${esc(a.nombre || "Sin nombre")}</b>
-      <small>${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)} · ${fmtPrecio(precio)}</small></button>`;
+    return `<div class="perfil"><button data-perfil="${i}" aria-pressed="${i === estado.sel}"><b>${esc(a.nombre || "Sin nombre")}${a.fija ? ' <small>· referencia</small>' : ""}</b>
+      <small>${esc(p.gpu.corto)} · ${esc(p.cpu.nombre)} · ${fmtPrecio(precio)}</small></button>${a.fija ? "" : `<button class="quitar" data-borrar="${i}" aria-label="Eliminar ${esc(a.nombre)}" title="Eliminar">✕</button>`}</div>`;
   }).join("") + `<button data-accion="nueva-mia">+ Nueva PC</button>`;
 }
 
@@ -778,7 +795,7 @@ function dibujar(modo, res) {
 
 // ---------- Eventos ----------
 document.addEventListener("input", e => {
-  const c = e.target.dataset.campo; if (!c) return;
+  const c = e.target.dataset.campo; if (!c || actual().fija) return;
   actual()[c] = c === "precio" ? Math.max(0, Number(e.target.value) || 0) : e.target.value;
   if (c === "precio") delete actual().precioEstimado; // lo cargó a mano
   guardar(); renderResultados();
@@ -786,22 +803,20 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => { if (["link", "nombre"].includes(e.target.dataset.campo)) renderForm(); });
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.dataset.tab) estado.sel = +t.dataset.tab;
+  if (t.dataset.borrar) { if (!borrarPC(+t.dataset.borrar)) return; }
+  else if (t.dataset.tab) estado.sel = +t.dataset.tab;
   else if (t.dataset.perfil) { estado.sel = +t.dataset.perfil; abiertas.add(estado.sel); }
   else if (t.dataset.accion === "nueva-mia") {
-    estado.armados.push({ ...structuredClone(actual()), nombre: "PC nueva", tienda: "", link: "", precio: 0, nota: "", mia: true });
+    estado.armados.push({ ...structuredClone(actual()), nombre: "PC nueva", tienda: "", link: "", precio: 0, nota: "", mia: true, fija: false, copia: true });
     estado.sel = estado.armados.length - 1; abiertas.add(estado.sel);
     setTimeout(() => { const n = document.querySelector('#componentes [data-campo="nombre"]'); n.focus(); n.select(); });
   }
-  else if (t.dataset.accion === "usar-suma") { const sp = sumaPiezas(piezas(actual())); actual().precio = sp.total; actual().precioEstimado = sp.estimadas.length > 0; }
+  else if (t.dataset.accion === "usar-suma") { if (actual().fija) return; const sp = sumaPiezas(piezas(actual())); actual().precio = sp.total; actual().precioEstimado = sp.estimadas.length > 0; }
   else if (t.dataset.editar) { estado.sel = +t.dataset.editar; setTimeout(() => document.getElementById("tabs").scrollIntoView({ behavior: "smooth" })); }
-  else if (t.dataset.accion === "mia") { actual().mia = !actual().mia; if (actual().mia) abiertas.add(estado.sel); }
-  else if (t.dataset.accion === "nuevo") { estado.armados.push({ ...structuredClone(actual()), nombre: "Armado nuevo", tienda: "", link: "", precio: 0 }); estado.sel = estado.armados.length - 1; }
-  else if (t.dataset.accion === "duplicar") { estado.armados.push({ ...structuredClone(actual()), nombre: actual().nombre + " (copia)" }); estado.sel = estado.armados.length - 1; }
-  else if (t.dataset.accion === "borrar") {
-    if (estado.armados.length < 2 || !confirm(`¿Borrar "${actual().nombre}"?`)) return;
-    estado.armados.splice(estado.sel, 1); estado.sel = Math.max(0, estado.sel - 1); abiertas.clear(); // los índices se corren
-  } else return;
+  else if (t.dataset.accion === "mia") { if (actual().fija) return; actual().mia = !actual().mia; if (actual().mia) abiertas.add(estado.sel); }
+  else if (t.dataset.accion === "nuevo") { estado.armados.push({ ...structuredClone(actual()), nombre: "Armado nuevo", tienda: "", link: "", precio: 0, fija: false, copia: true }); estado.sel = estado.armados.length - 1; }
+  else if (t.dataset.accion === "duplicar") { estado.armados.push({ ...structuredClone(actual()), nombre: actual().nombre + " (copia)", fija: false, copia: true }); estado.sel = estado.armados.length - 1; abiertas.add(estado.sel); }
+  else if (t.dataset.accion === "borrar") { if (!borrarPC(estado.sel)) return; } else return;
   guardar(); renderForm(); renderResultados();
 });
 // "toggle" no burbujea: se escucha en captura para recordar qué fichas quedaron abiertas entre redibujos.
