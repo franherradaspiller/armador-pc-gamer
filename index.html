@@ -410,10 +410,14 @@ const PC_5700G = { nombre: "PC Ryzen 5700G", mia: true, tienda: "", precio: 0, c
 // Versiones NVIDIA de las dos PCs: mismas piezas con la RTX 5070 Ti, rival directa de la RX 9070 XT.
 // Precio: el de Mi PC cambiando la placa a precios de Compra Gamer (4.850.272 − 1.905.750 + 2.666.400).
 const PCS_NVIDIA = [
-  { ...PIEZAS_MI_PC, nombre: "Mi PC versión NVIDIA", tienda: "Compra Gamer", mia: true, gpu: "rtx5070ti-prime", precio: 5610922, precioEstimado: true,
-    nota: "Igual a Mi PC pero con ASUS Prime RTX 5070 Ti en lugar de la RX 9070 XT. Precio estimado: el de Mi PC cambiando la placa." },
-  { ...PC_5700G, nombre: "PC Ryzen 5700G versión NVIDIA", gpu: "rtx5070ti-prime",
-    nota: "Igual a la PC Ryzen 5700G pero con ASUS Prime RTX 5070 Ti en lugar de la RX 9070 XT. " + PC_5700G.nota },
+  // 270K Plus: el Intel de precio parecido al 7800X3D. Precio: el de Mi PC cambiando placa (−1.905.750 +2.666.400),
+  // procesador (−663.153 +657.832) y mother (−420.000 +480.000, estimados).
+  { ...PIEZAS_MI_PC, nombre: "Mi PC versión NVIDIA + Intel", tienda: "Compra Gamer", mia: true, gpu: "rtx5070ti-prime", cpu: "270kplus", mobo: "z890",
+    precio: 5665601, precioEstimado: true,
+    nota: "Mi PC en versión NVIDIA + Intel: ASUS Prime RTX 5070 Ti y Core Ultra 7 270K Plus (precio parecido al 7800X3D) con mother Z890. Precio estimado: el de Mi PC cambiando esas piezas." },
+  // 12400F: el Intel de rendimiento parecido al 5700G; H610M DDR4 para usar la misma memoria.
+  { ...PC_5700G, nombre: "PC 5700G versión NVIDIA + Intel", gpu: "rtx5070ti-prime", cpu: "12400f", mobo: "h610m-k4",
+    nota: "La PC del Ryzen 5700G en versión NVIDIA + Intel: ASUS Prime RTX 5070 Ti y Core i5-12400F (rendimiento parecido al 5700G) con mother H610M DDR4 para usar la misma RAM. " + PC_5700G.nota },
 ];
 // Precios por transferencia en Compra Gamer al 13/12/2026. Mother, RAM, fuente y gabinete de estos ejemplos son supuestos.
 const EJEMPLOS = [
@@ -546,8 +550,14 @@ if (!estado.con5700g) { if (!estado.armados.some(a => a.nombre === PC_5700G.nomb
 if (!estado.con5700gDiscos) { estado.armados.forEach(a => { if (a.nombre === PC_5700G.nombre) Object.assign(a, { ssd: PC_5700G.ssd, fuente: PC_5700G.fuente, nota: PC_5700G.nota }); }); estado.con5700gDiscos = true; }
 if (!estado.conNvidia) { for (const n of PCS_NVIDIA) if (!estado.armados.some(a => a.nombre === n.nombre)) estado.armados.push({ link: "", ...structuredClone(n) }); estado.conNvidia = true; }
 if (!estado.conEstimados) { estado.armados.forEach(a => { if (a.nombre === "Mi PC versión NVIDIA") Object.assign(a, { tienda: "Compra Gamer", precioEstimado: true }); }); estado.conEstimados = true; }
+// Las versiones NVIDIA pasaron a NVIDIA + Intel: renombrar y cambiar procesador y mother una sola vez.
+if (!estado.conIntel) {
+  const viejos = { "Mi PC versión NVIDIA": 0, "PC Ryzen 5700G versión NVIDIA": 1 };
+  estado.armados.forEach(a => { const k = viejos[a.nombre]; if (k != null && a.mia) Object.assign(a, structuredClone(PCS_NVIDIA[k])); });
+  estado.conIntel = true;
+}
 // Las 4 PCs de referencia quedan fijas: no se editan ni se borran (se pueden duplicar).
-const FIJAS = ["Mi PC", "PC Ryzen 5700G", "Mi PC versión NVIDIA", "PC Ryzen 5700G versión NVIDIA"];
+const FIJAS = ["Mi PC", "PC Ryzen 5700G", ...PCS_NVIDIA.map(p => p.nombre)];
 estado.armados.forEach(a => { a.fija = !!a.mia && FIJAS.includes(a.nombre) && !a.copia; });
 function borrarPC(i) {
   const a = estado.armados[i];
