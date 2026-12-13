@@ -100,10 +100,10 @@
   summary b { font-size: 1.05rem; }
   .ficha { padding: 0 .9rem .9rem; }
   .perfiles { display: grid; gap: .4rem; }
-  /* la cruz va dentro de la tarjeta, arriba a la derecha */
+  /* la cruz va dentro de la tarjeta, a la derecha y centrada en alto */
   .perfil { position: relative; }
   .perfil > button:first-child { padding-right: 2.4rem; }
-  .perfil .quitar { position: absolute; top: .35rem; right: .35rem; width: 1.8rem; height: 1.8rem; padding: 0; border: 0;
+  .perfil .quitar { position: absolute; top: 50%; transform: translateY(-50%); right: .4rem; width: 1.8rem; height: 1.8rem; padding: 0; border: 0;
     background: transparent; color: var(--text); border-radius: 50%; line-height: 1; }
   .perfil .quitar:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
   .perfil:has(> [aria-pressed="true"]) .quitar { color: var(--on-accent); }
